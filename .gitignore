@@ -1,0 +1,7 @@
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.exe
+/cabbage-backend
+/bin/

@@ -1,0 +1,4 @@
+{"v":1,"run":"cut-mock-01","source":"mock","device":"cut","seq":1,"t_ms":0,"signal":"cut.entry_active","value":true}
+{"v":1,"run":"cut-mock-01","source":"mock","device":"cut","seq":2,"t_ms":2000,"signal":"cut.blade_enable_cmd","value":true}
+{"v":1,"run":"cut-mock-01","source":"mock","device":"cut","seq":3,"t_ms":2600,"signal":"cut.ir2_active","value":true}
+{"v":1,"run":"cut-mock-01","source":"mock","device":"cut","seq":4,"t_ms":4100,"signal":"cut.blade_enable_cmd","value":false}

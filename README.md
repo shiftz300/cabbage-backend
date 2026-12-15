@@ -1,0 +1,113 @@
+# Cabbage Backend
+
+小白菜工位的本机数据服务。启动后将 [参数表](demo/parameters.csv)、[信号字典](demo/signals.csv)、[切根样例](demo/cut-example.jsonl) 和 [整机样例](demo/machine-example.jsonl) 导入 SQLite，通过 HTTP 查询历史，通过 WebSocket 订阅回放。样例来自固件仓的 `docs/`，编译时嵌入，运行时无需其他仓库或数据库服务。
+
+## 启动
+
+源码运行需要 Go 1.26 或更新版本，首次获取模块需联网。在后端仓根目录执行
+
+```sh
+go run .
+```
+
+也可直接在可写目录中运行编译好的程序。macOS 用 `./bin/cabbage-backend`，Windows x64 用 `.\bin\cabbage-backend.exe`。只需复制对应的可执行文件即可离线运行。
+
+默认监听 `127.0.0.1:8080`，在当前工作目录创建 `cabbage.db`。按 Ctrl+C 退出。浏览器打开 [本机控制台](http://127.0.0.1:8080/)。服务没有身份验证，请使用本机环回地址。启动参数可组合使用，例如
+
+```sh
+go run . -addr 127.0.0.1:8081 -db trial.db -events demo/cut-example.jsonl
+```
+
+`-events` 可额外导入一个 v1 JSONL 文件。上例重复导入后 cut-mock-01 仍应只有 4 条事件。再次启动时给出同一个 `-db` 路径即可读取已导入的实验，回放状态重新从 idle 开始。
+
+## 数据控制台
+
+服务将快照和事件按 NDJSON 写入标准输出，每行一个完整的 JSON 对象。启动信息和错误走标准错误。无需打开网页即可通过 POST 触发回放，例如在第一个终端运行 `go run . > stream.jsonl`，在第二个终端执行下方的 curl 命令。
+
+首页上方并排展示两张图表。桌面端下方左侧为实时 JSON 日志，右侧按 WebSocket 快照和事件实时显示信号值、来源与相对时间，两栏独立滚动。切根样例显示切根字典，整机样例显示全字典。控制台直接订阅 WebSocket，选择实验后点击「回放」按 1 倍速推送原始消息。可停止、重新播放或通过 GET 查询数据。清屏只清空浏览器日志，页面最多保留最近 1200 条输出，长快照点击展开。JSON 按键、字符串、数值和布尔值高亮，复制时保留原始文本。
+
+- `cut-mock-01` 共 4 条模拟事件。耗时条形图和事件时序图按历史事件的 t_ms 计算，回放时标记最新事件。
+- `machine-mock-01` 共 545 条模拟事件，覆盖切根、去黄叶（含视觉）和包装三个工位。图表按整次历史记录统计信号覆盖率和事件条数，右侧表格只显示回放到当前时刻的数据。完整回放后，102 条信号中 62 条有模拟值，其余 40 条保持 null。左侧的 WS 日志和 GET /state 反映当前回放进度。
+
+右侧初始和重播时显示 null，收到首个值或值变化时高亮约 1 秒。同值重复上报只更新来源和时间。停止后保留当时状态，刷新或重连时用服务端快照恢复。顶部图表始终统计整次样例，不受当前播放进度影响。
+
+在 API Ref 搜索框输入路径、请求方法、中文说明或信号名，多个关键字用空格分隔。按 `/` 聚焦，方向键选择，Enter 查看，Esc 清空并退出。选择 GET 直接查询，选择 POST、DELETE 或 WS 仅显示说明。选中信号会在左栏打印定义，并定位右栏中已有的对应行。
+
+## 命令行查询与回放
+
+以下命令使用 POSIX shell。
+
+```sh
+base=http://127.0.0.1:8080/api/v1
+curl -sS "$base/health"
+curl -sS "$base/signals"
+curl -sS "$base/parameters?component=cut"
+curl -sS "$base/runs"
+curl -sS "$base/runs/cut-mock-01/events"
+curl -sS "$base/state"
+```
+
+若要观察推送，可先在另一终端用 Node.js 22.4+ 订阅。此命令只用于演示，后端本身不依赖 Node.js。
+
+```sh
+node -e 'const ws = new WebSocket("ws://127.0.0.1:8080/api/v1/live"); ws.onmessage = e => console.log(e.data)'
+```
+
+在定义了 `base` 的终端启动回放。将 speed 设为 2 可缩短到约 2.05 秒。
+
+```sh
+curl -sS -X POST "$base/replay" -H 'Content-Type: application/json' -d '{"run":"cut-mock-01","speed":1}'
+```
+
+1 倍速下约 4.1 秒完成。中途停止可执行 `curl -sS -X DELETE "$base/replay"`。停止后保留当时的信号值，下一次播放时将字典中的信号全部重置为 null。
+
+| 相对时间 | 模拟信号 | 值 |
+| ---: | --- | --- |
+| 0 ms | cut.entry_active | true |
+| 2000 ms | cut.blade_enable_cmd | true |
+| 2600 ms | cut.ir2_active | true |
+| 4100 ms | cut.blade_enable_cmd | false |
+
+四条事件的来源均为 `mock`。这些时间是样例的相对时间。开关命令只代表控制请求，不证明机构已实际响应。服务不推算合格品数。
+
+## API v1
+
+遵循固件仓 `docs/api-v1.md`。以下路径均以 `/api/v1` 开头。列表返回 `{"items":[...]}`，空列表为 `{"items":[]}`。
+
+| 方法 | 路径 | 成功响应 |
+| --- | --- | --- |
+| GET | /health | 可读取三张数据表时返回 `{"status":"ok","storage":"ok"}` |
+| GET | /signals | 全部信号定义，含 signal、device、label、unit、kind、availability、description |
+| GET | /parameters | CSV 的六列，value 为数值。可加 `?component=cut`，保留不同来源的同名参数 |
+| GET | /runs | 每项包含 id、event_count、duration_ms，时长取最大 t_ms |
+| GET | /runs/{id}/events | 按 t_ms、source、device、seq 排序，序号只在同一来源同一设备内比较 |
+| GET | /state | 初始 run 为空，status 为 idle，signals 全部为 null，signal_meta 为空对象 |
+| POST | /replay | 请求包含 run 和正数 speed。成功返回 200 和 playing 快照 |
+| DELETE | /replay | 返回停止后的快照。无活动回放时保持原状态，历史记录不变 |
+| WS | /live | 先发当前 snapshot，再以 event 推送各事件，状态变化时发 snapshot |
+
+WS 文本消息格式为 `{"type":"snapshot","data":快照}` 或 `{"type":"event","data":事件}`。状态为 idle、playing、completed 或 stopped。快照的 `signals` 包含字典所有键，没有数据时值为 null，零和 false 原样保留。收到合法的自定义信号时也记录，下一次回放时清除。已收到信号的 `signal_meta[信号名]` 包含其最后一次更新的 source、device、seq、t_ms。字典的 availability 描述信号能力，事件的 source 描述数据来源，mock 始终为模拟数据。每个客户端有 1024 条缓冲，写入超时或队列满会断开，重连后可查询历史补齐。
+
+回放请求只接受一个 JSON 对象，最大 4096 字节。参数无效返回 400，实验不存在返回 404，已有活动回放返回 409，请求过大返回 413，指定了非 JSON 类型返回 415，存储不可用返回 503。业务错误体为 `{"error":"..."}`。
+
+## 导入和扩展
+
+- SQLite 文件启用 WAL，首次启动按 [schema.sql](schema.sql) 建表。v1 库自动升级到 user_version=2，保留 parameters、events，新增 signals 表，按 signal 主键同步字典。升级和内置样例导入处于同一事务。参数按六列去重。事件按 `(run, source, device, seq)` 去重，相同键的内容冲突会回滚该批导入并终止启动。额外文件和内置样例各自成批。
+- JSONL 每行一个 v1 对象，行长应小于 64 KiB。必填字段见样例。run、source 及信号去掉工位前缀后的名称使用 1 到 128 个英文字母、数字、下划线、点或连字符，首字符不能是点。device 取 cut、leaf、pack。signal 必须以对应的工位名和点开头。seq 和 t_ms 为非负整数，value 为布尔值或有限数值。
+- 当前按批导入、按整次实验读入内存，适用于小规模离线演示。为每次独立实验分配新 run。板端重启标识、时钟同步和多来源状态分区尚未实现。
+- [EventSource](ingest.go) 预留采集入口。目前通过 JSONL 导入模拟或已导出的记录，不新增硬件。Unity 可使用 HTTP 与 WebSocket 读取数据。当前没有串口访问、硬件控制或 NX/MCD 连接。
+
+## 验证和构建
+
+测试在临时数据库中验证幂等导入、冲突回滚、重启持久性和排序，用虚拟时钟检查倍速与停止重播，并在本机临时端口运行 HTTP/WS 集成测试。
+
+```sh
+go mod verify
+go vet ./...
+go test ./...
+go test -race ./...
+CGO_ENABLED=0 go build -trimpath -o bin/cabbage-backend .
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o bin/cabbage-backend.exe .
+```
+
+上面两条构建命令适用于 macOS 或 Linux shell。Windows PowerShell 原生构建可用 `go build -trimpath -o bin/cabbage-backend.exe .`。

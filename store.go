@@ -1,0 +1,221 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	_ "modernc.org/sqlite"
+)
+
+//go:embed schema.sql
+var schema string
+
+type Store struct{ db *sql.DB }
+
+type Run struct {
+	ID         string `json:"id"`
+	EventCount int    `json:"event_count"`
+	DurationMS int64  `json:"duration_ms"`
+}
+
+func openStore(ctx context.Context, path string) (*Store, error) {
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	s := &Store{db}
+	if err = s.init(ctx); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Store) init(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, "PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;"); err != nil {
+		return err
+	}
+	var version int
+	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version < 0 || version > 2 {
+		return fmt.Errorf("unsupported schema version %d", version)
+	}
+	signals, err := parseSignals(demoSignals)
+	if err != nil {
+		return err
+	}
+	params, err := parseParameters(demoParameters)
+	if err != nil {
+		return err
+	}
+	events, err := (JSONLSource{bytes.NewReader(bytes.Join([][]byte{demoEvents, machineEvents}, []byte("\n")))}).ReadBatch(ctx)
+	if err != nil {
+		return err
+	}
+
+	// Upgrade the schema and seed all embedded data atomically, including on v1.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if version < 2 {
+		if _, err = tx.ExecContext(ctx, schema); err != nil {
+			return err
+		}
+	}
+	for _, d := range signals {
+		_, err = tx.ExecContext(ctx, `INSERT INTO signals(signal,device,label,unit,kind,availability,description)
+            VALUES(?,?,?,?,?,?,?) ON CONFLICT(signal) DO UPDATE SET
+            device=excluded.device,label=excluded.label,unit=excluded.unit,kind=excluded.kind,
+            availability=excluded.availability,description=excluded.description`,
+			d.Signal, d.Device, d.Label, d.Unit, d.Kind, d.Availability, d.Description)
+		if err != nil {
+			return err
+		}
+	}
+	if err := insertBatch(ctx, tx, params, events); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) signals(ctx context.Context) ([]Signal, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT signal,device,label,unit,kind,availability,description FROM signals ORDER BY rowid`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Signal{}
+	for rows.Next() {
+		var d Signal
+		if err := rows.Scan(&d.Signal, &d.Device, &d.Label, &d.Unit, &d.Kind, &d.Availability, &d.Description); err != nil {
+			return nil, err
+		}
+		items = append(items, d)
+	}
+	return items, rows.Err()
+}
+
+func (s *Store) importBatch(ctx context.Context, params []Parameter, src EventSource) error {
+	events, err := src.ReadBatch(ctx)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := insertBatch(ctx, tx, params, events); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func insertBatch(ctx context.Context, tx *sql.Tx, params []Parameter, events []Event) error {
+	for _, p := range params {
+		_, err := tx.ExecContext(ctx, `INSERT INTO parameters(component,parameter,value,unit,origin,source)
+            VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING`, p.Component, p.Parameter, p.Value, p.Unit, p.Origin, p.Source)
+		if err != nil {
+			return err
+		}
+	}
+	for _, e := range events {
+		if err := e.validate(); err != nil {
+			return err
+		}
+		data, err := json.Marshal(e)
+		if err != nil {
+			return err
+		}
+		result, err := tx.ExecContext(ctx, `INSERT INTO events(run,source,device,seq,t_ms,payload)
+            VALUES(?,?,?,?,?,?) ON CONFLICT(run,source,device,seq) DO NOTHING`,
+			e.Run, e.Source, e.Device, e.Seq, e.TimeMS, string(data))
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			// A reused key with different contents would silently corrupt history.
+			var old string
+			err = tx.QueryRowContext(ctx, `SELECT payload FROM events WHERE run=? AND source=? AND device=? AND seq=?`,
+				e.Run, e.Source, e.Device, e.Seq).Scan(&old)
+			if err != nil {
+				return err
+			}
+			if old != string(data) {
+				return fmt.Errorf("conflicting event %s/%s/%s/%d", e.Run, e.Source, e.Device, e.Seq)
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Store) parameters(ctx context.Context, component string) ([]Parameter, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT component,parameter,value,unit,origin,source FROM parameters
+        WHERE ?='' OR component=? ORDER BY rowid`, component, component)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Parameter{}
+	for rows.Next() {
+		var p Parameter
+		if err := rows.Scan(&p.Component, &p.Parameter, &p.Value, &p.Unit, &p.Origin, &p.Source); err != nil {
+			return nil, err
+		}
+		items = append(items, p)
+	}
+	return items, rows.Err()
+}
+
+func (s *Store) runs(ctx context.Context) ([]Run, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT run,COUNT(*),MAX(t_ms) FROM events GROUP BY run ORDER BY run`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Run{}
+	for rows.Next() {
+		var run Run
+		if err := rows.Scan(&run.ID, &run.EventCount, &run.DurationMS); err != nil {
+			return nil, err
+		}
+		items = append(items, run)
+	}
+	return items, rows.Err()
+}
+
+func (s *Store) events(ctx context.Context, id string) ([]Event, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT payload FROM events WHERE run=?
+        ORDER BY t_ms,source,device,seq`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	events := []Event{}
+	for rows.Next() {
+		var payload string
+		if err := rows.Scan(&payload); err != nil {
+			return nil, err
+		}
+		var e Event
+		if err := decodeJSON(strings.NewReader(payload), &e); err != nil {
+			return nil, err
+		}
+		events = append(events, e)
+	}
+	return events, rows.Err()
+}
