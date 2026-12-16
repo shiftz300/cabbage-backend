@@ -100,15 +100,68 @@ function label(parent, tag, text, className) {
   return el;
 }
 
-function bar(parent, name, value, max, caption = value) {
-  const row = label(parent, "div", "", "bar-row");
-  label(row, "span", name, "name");
-  const track = label(row, "div", "", "track");
-  label(track, "div", "", "bar").style.width = 100 * value / max + "%";
-  label(row, "b", caption, "amount");
+// The scales describe the display, not motor ratings. Never infer RPM from PWM.
+const gauges = new Map();
+function addGauge(container, key, name, max, unit, scale = 1) {
+  const row = label($(container), "div", "", "bar-row");
+  row.title = key + (unit ? " · 显示范围 0–" + max + " " + unit : "");
+  label(row,"span",name,"name");
+  const track = label(row,"div","","track");
+  const fill = label(track,"div","","bar");
+  const text = label(row,"b","—","amount");
+  gauges.set(key, value => {
+    const n = value == null ? null : Number(value) * scale;
+    const ratio = n === null ? 0 : Math.min(1, Math.abs(n) / max);
+    fill.style.width = (100 * ratio) + "%";
+    row.classList.toggle("missing", n === null);
+    if (n === null) text.textContent = unit ? "— " + unit : "—";
+    else if (unit) text.textContent = Number(n.toFixed(3)) + " " + unit;
+    else if (key === "cut.blade_enable_cmd") text.textContent = value ? "开启" : "关闭";
+    else text.textContent = value ? "已触发" : "未触发";
+  });
 }
 
-function charts(items) {
+function addSwitch(key, name, states) {
+  const row = label($("switches"),"div","","switch");
+  row.title = key;
+  label(row,"span",name,"name");
+  const text = label(row,"b","—","");
+  gauges.set(key,value => {
+    text.textContent = states[value] ?? "—";
+    row.classList.toggle("on", !!value);
+  });
+}
+
+function setupGauges() {
+  addGauge("drives","cut.conveyor.estimated_rpm","切根输送 · 估算转速",60,"rpm");
+  addGauge("drives","cut.conveyor.estimated_speed_mm_s","切根输送 · 估算带速",100,"mm/s");
+  addGauge("drives","cut.conveyor.pwm","切根输送 PWM",100,"%",100);
+  addGauge("drives","cut.blade.pwm","刀盘 PWM",100,"%",100);
+  addGauge("drives","leaf.conveyor.pwm","去黄叶输送 PWM",100,"%",100);
+  for (let i = 1; i <= 3; i++) {
+    addGauge("servos","pack.servo" + i + ".target_deg","舵机 " + i,180,"°");
+  }
+  const directions = {"1":"正向","-1":"反向","0":"停止"};
+  addSwitch("leaf.pusher.direction","去黄叶推杆",directions);
+  addSwitch("pack.lift.direction","包装升降",directions);
+  addSwitch("pack.pump.enabled","气泵使能",{true:"开",false:"关"});
+  addGauge("inputs","cut.entry_active","入口红外",1,"");
+  addGauge("inputs","cut.ir2_active","第二路红外",1,"");
+  addGauge("inputs","cut.blade_enable_cmd","刀盘命令",1,"");
+}
+
+function showTime(time) {
+  $("elapsed").textContent = time == null ? "等待数据" : "最近事件 " + (time / 1000).toFixed(3) + " s";
+}
+
+function syncGauges() {
+  const active = live.run === $("run").value;
+  for (const [key,update] of gauges) update(active ? live.signals[key] : null);
+  const times = active ? Object.values(live.signal_meta).map(m => m.t_ms) : [];
+  showTime(times.length ? Math.max(...times) : null);
+}
+
+function timeline(items) {
   const rows = items.filter(e => e.run === cutRun && e.device === "cut" && e.source === "mock");
   const [entry, on, ir2, off] = rows;
   if (rows.length !== 4 || entry.signal !== "cut.entry_active" || entry.value !== true ||
@@ -119,18 +172,7 @@ function charts(items) {
     $("summary").textContent = "记录与四事件样例不匹配，无法计算时序。";
     return;
   }
-  const delays = [on.t_ms-entry.t_ms, off.t_ms-ir2.t_ms, off.t_ms-on.t_ms];
   const total = off.t_ms-entry.t_ms;
-  const axis = Math.ceil(Math.max(...delays) / 500) * 500;
-  const names = ["入口触发 → 开命令", "二路触发 → 关命令", "开启命令持续"];
-  const bars = $("bars");
-  delays.forEach((ms, i) => bar(bars,names[i],ms,axis));
-  const scale = label(bars, "div", "", "scale");
-  for (const n of [0, axis/2, axis]) label(scale, "span", n, "tick");
-  const delta = delays[0] - delays[1];
-  $("difference").textContent = delta === 0 ? "两段触发延时相同。" :
-    "入口到开命令比二路到关命令" + (delta > 0 ? "多 " : "少 ") + Math.abs(delta) + " ms。";
-
   const position = e => 100 * (e.t_ms-entry.t_ms) / total + "%";
   $("span").textContent = "跨度 " + total + " ms";
   $("interval").style.left = position(on);
@@ -142,14 +184,13 @@ function charts(items) {
     const info = label(marker, "div", labels[i], "info");
     label(info, "b", e.t_ms + " ms", "timestamp");
   });
-  const percent = (100 * delays[2] / total).toFixed(1);
-  $("ratio").textContent = "开启命令区间占首尾事件跨度的 " + percent + "%。";
   $("summary").hidden = true;
-  $("charts").hidden = false;
+  $("timeline").hidden = false;
 }
 
 function selectRun() {
   const id = $("run").value;
+  $("sample").textContent = id;
   $("cut").hidden = id !== cutRun;
   $("machine").hidden = id !== machineRun;
   $("history").dataset.path = "runs/" + id + "/events";
@@ -158,26 +199,7 @@ function selectRun() {
 }
 $("run").onchange = selectRun;
 
-function machineCharts(defs, events) {
-  const latest = new Map(events.map(e => [e.signal,e]));
-  const devices = [["cut","切根"], ["leaf","去黄叶 / 视觉"], ["pack","包装"]];
-  const counts = devices.map(([id]) => events.filter(e => e.device === id).length);
-  let known = 0;
-  for (const [index,[device,name]] of devices.entries()) {
-    const group = defs.filter(d => d.device === device);
-    const n = group.filter(d => latest.has(d.signal)).length;
-    known += n;
-    bar($("available"),name,n,group.length,n + "/" + group.length);
-    bar($("counts"),name,counts[index],Math.max(...counts));
-  }
-  $("missing").textContent = known + " 条信号有值，" + (defs.length-known) + " 条未知。";
-  $("total").textContent = events.length + " 条模拟事件，首尾相隔 " +
-    (events.at(-1).t_ms - events[0].t_ms) + " ms。";
-  $("coverage").hidden = false;
-  $("machineStatus").hidden = true;
-}
-
-// Only WS snapshots and events supply values. History is reserved for the charts.
+// Snapshots and events are the only sources of live readings.
 let dictionary = [];
 let live = {run:"",status:"idle",signals:{},signal_meta:{}};
 const signalRows = new Map();
@@ -210,6 +232,7 @@ function applyValue(name, value, meta, flash) {
 }
 
 function syncRows() {
+  syncGauges();
   const active = live.run === $("run").value;
   for (const name of signalRows.keys()) {
     applyValue(name, active ? live.signals[name] ?? null : null,
@@ -260,7 +283,11 @@ function acceptLive({type,data}) {
     const {signal,value,source,device,seq,t_ms} = data;
     live.signals[signal] = value;
     live.signal_meta[signal] = {source,device,seq,t_ms};
-    if (data.run === $("run").value) applyValue(signal,value,live.signal_meta[signal],true);
+    if (data.run === $("run").value) {
+      gauges.get(signal)?.(value);
+      showTime(t_ms);
+      applyValue(signal,value,live.signal_meta[signal],true);
+    }
   }
 }
 
@@ -270,7 +297,7 @@ async function items(path) {
   return (await response.json()).items;
 }
 
-async function loadHistory() {
+async function loadReference() {
   try {
     dictionary = await items("signals");
     renderRows();
@@ -278,15 +305,10 @@ async function loadHistory() {
   } catch (err) {
     print("无法读取信号字典：" + err.message, "error");
   }
-  for (const id of [cutRun, machineRun]) {
-    try {
-      const events = await items("runs/" + id + "/events");
-      if (id === cutRun) charts(events);
-      else if (dictionary.length) machineCharts(dictionary, events);
-      else $("machineStatus").textContent = "信号字典不可用";
-    } catch (err) {
-      $(id === cutRun ? "summary" : "machineStatus").textContent = "无法读取记录：" + err.message;
-    }
+  try {
+    timeline(await items("runs/" + cutRun + "/events"));
+  } catch (err) {
+    $("summary").textContent = "无法读取时间轴：" + err.message;
   }
 }
 
@@ -411,6 +433,7 @@ function connect() {
     setTimeout(connect, 1500);
   };
 }
+setupGauges();
 selectRun();
 connect();
-loadHistory();
+loadReference();

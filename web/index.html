@@ -8,47 +8,41 @@
 <script defer src="/web/demo.js"></script>
 <header><strong>cabbage-backend</strong><span>/api/v1/live</span><span id="connection">正在连接</span></header>
 <main>
-  <section id="cut" aria-label="样例分析">
-    <div class="subhead"><strong># 时序分析</strong><span>cut-mock-01 · mock 模拟记录</span></div>
-    <div id="summary" role="status">正在读取历史事件…</div>
-    <div id="charts" hidden>
+  <section id="motors" aria-label="回放实时信号">
+    <div class="subhead">
+      <strong># 实时信号</strong><span id="sample"></span><span id="elapsed"></span>
+    </div>
+    <div id="machine">
       <figure>
-        <figcaption>耗时对比 <span>ms</span></figcaption>
-        <div id="bars"></div>
-        <p id="difference"></p>
+        <figcaption>输送与刀盘 <span>切根输送输出轴转速、带速为模型估算</span></figcaption>
+        <div id="drives"></div>
+      </figure>
+      <figure>
+        <figcaption>包装舵机 <span>指令角度 · 0–180°</span></figcaption>
+        <div id="servos"></div>
+        <div id="switches"></div>
+      </figure>
+    </div>
+    <div id="cut" hidden>
+      <figure>
+        <figcaption>切根信号 <span>此样例未提供转速</span></figcaption>
+        <div id="inputs"></div>
       </figure>
       <figure>
         <figcaption>事件时序 <span id="span"></span></figcaption>
-        <div id="timeline">
+        <div id="summary" role="status">正在读取事件时间轴…</div>
+        <div id="timeline" hidden>
           <div class="rail"><div id="interval"></div></div>
         </div>
-        <p id="ratio"></p>
       </figure>
     </div>
-    <footer>按 t_ms 计算，开关命令不代表实机反馈。</footer>
-  </section>
-  <section id="machine" hidden>
-    <div class="subhead"><strong># 工位数据</strong><span>machine-mock-01 · mock 模拟记录</span></div>
-    <div id="coverage" hidden>
-      <figure>
-        <figcaption>信号覆盖 <span>有值 / 字典总数</span></figcaption>
-        <div id="available"></div>
-        <p id="missing"></p>
-      </figure>
-      <figure>
-        <figcaption>原始事件条数 <span>按工位统计</span></figcaption>
-        <div id="counts"></div>
-        <p id="total"></p>
-      </figure>
-    </div>
-    <div id="machineStatus" role="status">正在读取历史记录…</div>
-    <footer>按整次模拟记录统计，null 表示无数据，未接入实机。</footer>
+    <footer>mock 模拟回放 · 指令不代表实机反馈 · — 未收到数据</footer>
   </section>
   <nav>
     <div class="playback">
       <select id="run" aria-label="回放样例">
-        <option>cut-mock-01</option>
         <option>machine-mock-01</option>
+        <option>cut-mock-01</option>
       </select>
       <button id="start" disabled>▶ 回放</button>
       <button id="stop" disabled>停止</button>
