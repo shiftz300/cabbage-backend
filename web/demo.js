@@ -91,7 +91,6 @@ for (const button of document.querySelectorAll("[data-path]")) {
   button.onclick = () => request(button.dataset.path);
 }
 
-// Use recorded timestamps, never browser arrival times or inferred feedback.
 function label(parent, tag, text, className) {
   const el = document.createElement(tag);
   el.className = className;
@@ -100,92 +99,48 @@ function label(parent, tag, text, className) {
   return el;
 }
 
-// The scales describe the display, not motor ratings. Never infer RPM from PWM.
-const gauges = new Map();
-function addGauge(container, key, name, max, unit, scale = 1) {
-  const row = label($(container), "div", "", "bar-row");
-  row.title = key + (unit ? " · 显示范围 0–" + max + " " + unit : "");
-  label(row,"span",name,"name");
-  const track = label(row,"div","","track");
-  const fill = label(track,"div","","bar");
-  const text = label(row,"b","—","amount");
-  gauges.set(key, value => {
-    const n = value == null ? null : Number(value) * scale;
-    const ratio = n === null ? 0 : Math.min(1, Math.abs(n) / max);
-    fill.style.width = (100 * ratio) + "%";
-    row.classList.toggle("missing", n === null);
-    if (n === null) text.textContent = unit ? "— " + unit : "—";
-    else if (unit) text.textContent = Number(n.toFixed(3)) + " " + unit;
-    else if (key === "cut.blade_enable_cmd") text.textContent = value ? "开启" : "关闭";
-    else text.textContent = value ? "已触发" : "未触发";
+const readings = new Map();
+function addReading(group, key, name, unit = "") {
+  const item = label($(group), "div", "", "metric");
+  item.title = key;
+  label(item, "dt", name, "");
+  const value = label(item, "dd", "—", "");
+  if (unit) label(value, "small", unit, "");
+  const number = value.firstChild;
+  readings.set(key, raw => {
+    // Keep zero distinct from missing telemetry. Boolean states use 0 and 1.
+    number.nodeValue = raw == null ? "—" : unit === "%"
+      ? String(Number((raw * 100).toFixed(3))) : String(Number(raw));
+    value.classList.toggle("missing", raw == null);
   });
 }
 
-function addSwitch(key, name, states) {
-  const row = label($("switches"),"div","","switch");
-  row.title = key;
-  label(row,"span",name,"name");
-  const text = label(row,"b","—","");
-  gauges.set(key,value => {
-    text.textContent = states[value] ?? "—";
-    row.classList.toggle("on", !!value);
-  });
-}
-
-function setupGauges() {
-  addGauge("drives","cut.conveyor.estimated_rpm","切根输送 · 估算转速",60,"rpm");
-  addGauge("drives","cut.conveyor.estimated_speed_mm_s","切根输送 · 估算带速",100,"mm/s");
-  addGauge("drives","cut.conveyor.pwm","切根输送 PWM",100,"%",100);
-  addGauge("drives","cut.blade.pwm","刀盘 PWM",100,"%",100);
-  addGauge("drives","leaf.conveyor.pwm","去黄叶输送 PWM",100,"%",100);
+function setupReadings() {
+  addReading("machine","cut.conveyor.estimated_rpm","切根输送估算转速","rpm");
+  addReading("machine","cut.conveyor.estimated_speed_mm_s","切根输送估算带速","mm/s");
+  addReading("machine","cut.conveyor.pwm","切根输送 PWM","%");
+  addReading("machine","cut.blade.pwm","刀盘 PWM","%");
+  addReading("machine","leaf.conveyor.pwm","去黄叶输送 PWM","%");
   for (let i = 1; i <= 3; i++) {
-    addGauge("servos","pack.servo" + i + ".target_deg","舵机 " + i,180,"°");
+    addReading("machine","pack.servo" + i + ".target_deg","舵机 " + i + " 指令角","°");
   }
-  const directions = {"1":"正向","-1":"反向","0":"停止"};
-  addSwitch("leaf.pusher.direction","去黄叶推杆",directions);
-  addSwitch("pack.lift.direction","包装升降",directions);
-  addSwitch("pack.pump.enabled","气泵使能",{true:"开",false:"关"});
-  addGauge("inputs","cut.entry_active","入口红外",1,"");
-  addGauge("inputs","cut.ir2_active","第二路红外",1,"");
-  addGauge("inputs","cut.blade_enable_cmd","刀盘命令",1,"");
+  addReading("machine","leaf.pusher.direction","推杆方向");
+  addReading("machine","pack.lift.direction","升降方向");
+  addReading("machine","pack.pump.enabled","气泵使能");
+  addReading("cut","cut.entry_active","入口红外");
+  addReading("cut","cut.ir2_active","第二路红外");
+  addReading("cut","cut.blade_enable_cmd","刀盘命令");
 }
 
 function showTime(time) {
   $("elapsed").textContent = time == null ? "等待数据" : "最近事件 " + (time / 1000).toFixed(3) + " s";
 }
 
-function syncGauges() {
+function syncReadings() {
   const active = live.run === $("run").value;
-  for (const [key,update] of gauges) update(active ? live.signals[key] : null);
+  for (const [key,update] of readings) update(active ? live.signals[key] : null);
   const times = active ? Object.values(live.signal_meta).map(m => m.t_ms) : [];
   showTime(times.length ? Math.max(...times) : null);
-}
-
-function timeline(items) {
-  const rows = items.filter(e => e.run === cutRun && e.device === "cut" && e.source === "mock");
-  const [entry, on, ir2, off] = rows;
-  if (rows.length !== 4 || entry.signal !== "cut.entry_active" || entry.value !== true ||
-      on.signal !== "cut.blade_enable_cmd" || on.value !== true ||
-      ir2.signal !== "cut.ir2_active" || ir2.value !== true ||
-      off.signal !== "cut.blade_enable_cmd" || off.value !== false ||
-      rows.some((e,i) => i && e.t_ms <= rows[i-1].t_ms)) {
-    $("summary").textContent = "记录与四事件样例不匹配，无法计算时序。";
-    return;
-  }
-  const total = off.t_ms-entry.t_ms;
-  const position = e => 100 * (e.t_ms-entry.t_ms) / total + "%";
-  $("span").textContent = "跨度 " + total + " ms";
-  $("interval").style.left = position(on);
-  const labels = ["入口触发", "开启命令", "二路触发", "关闭命令"];
-  rows.forEach((e, i) => {
-    const marker = label($("timeline"), "div", "", i % 2 ? "marker command" : "marker sensor");
-    marker.style.left = position(e);
-    marker.dataset.seq = e.seq;
-    const info = label(marker, "div", labels[i], "info");
-    label(info, "b", e.t_ms + " ms", "timestamp");
-  });
-  $("summary").hidden = true;
-  $("timeline").hidden = false;
 }
 
 function selectRun() {
@@ -232,7 +187,7 @@ function applyValue(name, value, meta, flash) {
 }
 
 function syncRows() {
-  syncGauges();
+  syncReadings();
   const active = live.run === $("run").value;
   for (const name of signalRows.keys()) {
     applyValue(name, active ? live.signals[name] ?? null : null,
@@ -284,7 +239,7 @@ function acceptLive({type,data}) {
     live.signals[signal] = value;
     live.signal_meta[signal] = {source,device,seq,t_ms};
     if (data.run === $("run").value) {
-      gauges.get(signal)?.(value);
+      readings.get(signal)?.(value);
       showTime(t_ms);
       applyValue(signal,value,live.signal_meta[signal],true);
     }
@@ -304,11 +259,6 @@ async function loadReference() {
     if (document.activeElement === $("search")) searchReference();
   } catch (err) {
     print("无法读取信号字典：" + err.message, "error");
-  }
-  try {
-    timeline(await items("runs/" + cutRun + "/events"));
-  } catch (err) {
-    $("summary").textContent = "无法读取时间轴：" + err.message;
   }
 }
 
@@ -417,12 +367,6 @@ function connect() {
   socket.onmessage = ({data}) => {
     const msg = JSON.parse(data);
     print(data.trimEnd(), msg.type, msg.type === "snapshot" ? msg.data : null);
-    if (msg.type === "snapshot" || msg.type === "event") {
-      for (const marker of $("timeline").querySelectorAll(".marker")) {
-        marker.classList.toggle("active", msg.data.run === cutRun && msg.data.source === "mock" &&
-          msg.data.device === "cut" && marker.dataset.seq === String(msg.data.seq));
-      }
-    }
     acceptLive(msg);
   };
   socket.onclose = () => {
@@ -433,7 +377,7 @@ function connect() {
     setTimeout(connect, 1500);
   };
 }
-setupGauges();
+setupReadings();
 selectRun();
 connect();
 loadReference();

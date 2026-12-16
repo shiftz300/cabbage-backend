@@ -12,31 +12,9 @@
     <div class="subhead">
       <strong># 实时信号</strong><span id="sample"></span><span id="elapsed"></span>
     </div>
-    <div id="machine">
-      <figure>
-        <figcaption>输送与刀盘 <span>切根输送输出轴转速、带速为模型估算</span></figcaption>
-        <div id="drives"></div>
-      </figure>
-      <figure>
-        <figcaption>包装舵机 <span>指令角度 · 0–180°</span></figcaption>
-        <div id="servos"></div>
-        <div id="switches"></div>
-      </figure>
-    </div>
-    <div id="cut" hidden>
-      <figure>
-        <figcaption>切根信号 <span>此样例未提供转速</span></figcaption>
-        <div id="inputs"></div>
-      </figure>
-      <figure>
-        <figcaption>事件时序 <span id="span"></span></figcaption>
-        <div id="summary" role="status">正在读取事件时间轴…</div>
-        <div id="timeline" hidden>
-          <div class="rail"><div id="interval"></div></div>
-        </div>
-      </figure>
-    </div>
-    <footer>mock 模拟回放 · 指令不代表实机反馈 · — 未收到数据</footer>
+    <dl id="machine"></dl>
+    <dl id="cut" hidden></dl>
+    <footer>mock 模拟回放 · 开关 0 关 1 开 · 方向 −1 反向 0 停止 1 正向 · — 未收到数据</footer>
   </section>
   <nav>
     <div class="playback">

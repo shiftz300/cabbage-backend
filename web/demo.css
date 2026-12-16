@@ -21,7 +21,7 @@ main {
   grid-template-columns:minmax(0,1fr);
   min-height:0;
 }
-header,nav,.playback,.queries,h2,.subhead,figcaption {
+header,nav,.playback,.queries,h2,.subhead {
   display:grid;
   align-items:center;
   grid-auto-flow:column;
@@ -35,47 +35,23 @@ span,.request,small,footer {color:#97a7b9}
 #connection:before {content:"● ";font-size:10px}
 main>section {position:relative;padding:10px 0}
 .subhead {margin-bottom:8px}
-.subhead span,figcaption span,footer {font-size:11px}
+.subhead span,footer {font-size:11px}
 footer {position:absolute;top:10px;right:0}
-:is(#cut,#machine):not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-figure {margin:0;min-width:0;padding-right:var(--gutter);--blue:#75b8ff;--green:#61d7ad;--violet:#b59afa}
-figure+figure {border-left:1px solid var(--line);padding:0 0 0 var(--gutter)}
-figcaption {justify-content:space-between}
-figcaption {font-weight:600;color:#e2ebf5}
-#timeline {height:100px}
-#inputs .bar-row {height:31px}
-#drives,#servos,#inputs {padding-top:5px;--label:132px;--value:104px}
-.bar-row {display:grid;align-items:center;grid-template-columns:var(--label) 1fr var(--value);height:23px;--color:var(--blue)}
-.bar-row:nth-child(2) {--color:var(--violet)}
-.bar-row:nth-child(n+3) {--color:var(--green)}
-.name,.info {color:#c5cfdd;font-size:12px}
-.track {background:#232d39;height:10px;border-radius:2px;overflow:hidden}
-.bar {height:100%;background:var(--color);transition:width .13s ease-out}
-.amount {text-align:right;color:var(--color)}
 #elapsed {color:#92c6ff;font-variant-numeric:tabular-nums}
-.missing .amount,.switch b {color:#97a7b9}
-.missing .track {background:repeating-linear-gradient(120deg,#232d39 0 4px,#1b232d 4px 8px)}
-#switches {display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px;border-top:1px solid var(--line);padding-top:9px}
-.switch {display:flex;justify-content:space-between;gap:5px;padding:0 12px;border-left:1px solid var(--line)}
-.switch:first-child {padding-left:0;border:0}
-.switch:last-child {padding-right:0}
-.switch.on b {color:var(--green)}
-@media(max-width:1000px){.switch {padding:0 5px}.switch .name {font-size:11px}}
-@media(prefers-reduced-motion:reduce){.bar {transition:none}}
-#timeline {position:relative;margin:0 6px}
-.rail,#interval {position:absolute;inset:calc(50% - 4px) 0 auto;height:8px;border-radius:3px;background:#364258}
-#interval {background:var(--green)}
-.marker {position:absolute;top:50%;color:var(--blue)}
-.command {color:var(--green)}
-.marker:before {content:"";position:absolute;top:-6px;left:-6px;width:8px;height:8px;background:#101317;border:2px solid currentColor;border-radius:50%;z-index:1}
-.active:before {background:currentColor;box-shadow:0 0 0 5px #ffffff26,0 0 16px currentColor}
-.active .info {font-weight:bold;color:white}
-.info {position:absolute;bottom:10px;white-space:nowrap;transform:translateX(-50%);text-align:center;line-height:1.5}
-.command .info {bottom:auto;top:10px}
-.marker:nth-child(2) .info {transform:translateX(-6px);text-align:left}
-.marker:last-child .info {transform:translateX(calc(-100% + 6px));text-align:right}
-.timestamp {display:block;color:var(--blue)}
-.command .timestamp {color:var(--green)}
+#motors dl:not([hidden]) {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(126px,1fr));
+  gap:8px 12px;
+  margin:0;
+}
+#motors #cut {grid-template-columns:repeat(3,minmax(0,1fr));max-width:560px}
+.metric dt {color:#aab8c9;white-space:nowrap}
+.metric dd {margin:1px 0 0;color:#82e7b2;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.metric dd.missing {color:#97a7b9}
+.metric small {display:inline;margin-left:5px;font-weight:400}
+@media(min-width:850px) and (max-width:1520px){
+  #motors #machine:not([hidden]) {grid-template-columns:repeat(6,minmax(0,1fr))}
+}
 nav {
   grid-template-columns:auto 1fr;
   gap:16px;
@@ -173,14 +149,9 @@ tr:hover td {background:#829cbd18}
   .workspace {grid-template-columns:minmax(0,1fr)}
   .workspace section {height:48dvh;min-height:260px;padding:0;border:none}
   .signals {border-top:1px solid var(--line)}
-  #drives,#servos,#inputs {--label:115px;--value:92px}
-  .name,.info {font-size:11px}
 }
-@media(max-width:650px){
-  :is(#cut,#machine):not([hidden]){grid-template-columns:1fr;gap:10px}
+@media(max-width:740px){
   footer {position:static;margin-top:6px}
-  figure {padding:0}
-  figure+figure {border-left:none;border-top:1px solid var(--line);padding:8px 0 0}
   header {font-size:12px}
   td:first-child {min-width:125px}
 }
