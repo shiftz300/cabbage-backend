@@ -42,14 +42,23 @@
   <div class="workspace">
     <section class="stream">
       <h2>原始数据 <span>JSON</span><button id="clear">清屏</button></h2>
-      <pre id="log" role="log" aria-label="原始数据"></pre>
+      <pre id="log" role="log" aria-live="off" aria-label="原始数据"></pre>
     </section>
     <section class="signals">
-      <h2>信号明细 <span id="scope" aria-live="polite">等待回放</span></h2>
+      <h2>信号明细 <span id="scope">等待回放</span>
+        <select id="signal-source" aria-label="信号来源" hidden>
+          <option value="replay">回放</option>
+          <option value="mcd">MCD UDP</option>
+        </select>
+      </h2>
       <div class="table-wrap">
-        <table aria-label="实时信号明细">
+        <table id="replay-table" aria-label="实时信号明细">
           <thead><tr><th>信号 / 含义</th><th>值 / 单位</th><th>来源 / t_ms</th><th>类别 / 可用性</th></tr></thead>
           <tbody id="values"></tbody>
+        </table>
+        <table id="mcd-table" aria-label="MCD 实时反馈" hidden>
+          <thead><tr><th>字段</th><th>当前值</th></tr></thead>
+          <tbody id="mcd-values"></tbody>
         </table>
       </div>
     </section>

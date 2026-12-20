@@ -155,3 +155,14 @@ tr:hover td {background:#829cbd18}
   header {font-size:12px}
   td:first-child {min-width:125px}
 }
+
+/* Keep log layout local, with one expandable raw frame and stable numeric cells. */
+#log .log-details {border-left:2px solid transparent}
+#log .mcd {border-color:#537ea2}
+#log .raw-json {white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto}
+#log summary {overflow-wrap:anywhere}
+#signal-source {height:22px;font-size:11px}
+#mcd-table {table-layout:fixed;font-variant-numeric:tabular-nums}
+#mcd-table td {overflow:hidden;text-overflow:ellipsis}
+#mcd-table td:first-child {width:48%}
+#mcd-values tr.changed td {background:#203b36}

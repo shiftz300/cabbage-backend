@@ -78,7 +78,7 @@ NX 12 不同维护版本的菜单和字节布局需以本机界面为准。可�
 - tx_hex、rx_hex 为最近收发的原始报文十六进制数据，last_rx 为最近合法回传的 UTC 时间。rx_peer 为已识别的发送端，last_peer、last_bytes 和 reject_reason 用于诊断报文来源、长度及最近拒绝原因。
 - feedback 为当前 MCD 仿真反馈，连接超时后变为 null。tx_error、rx_error 提供最近错误诊断。
 
-可设置 publish_interval_ms（0～1000 ms）限制状态流推送频率，HTTP 当前状态仍随每帧更新。启用 UDP 后，标准输出及现有 WebSocket `/api/v1/live` 也会在反馈变化、收发异常、连接变化和每秒心跳时推送 `{"type":"mcd","data":状态}`。该消息在控制台原始 JSON 区可见。MCD 回传不写入固件快照和 SQLite 回放历史。
+可设置 publish_interval_ms（0～1000 ms）限制状态流推送频率，HTTP 当前状态仍随每帧更新。启用 UDP 后，标准输出及现有 WebSocket `/api/v1/live` 也会在反馈变化、收发异常、连接变化和每秒心跳时推送 `{"type":"mcd","data":状态}`。控制台的 MCD 表格直接展示最新反馈，左侧日志每秒保留一份完整 JSON 样本，连接或错误状态变化时立即记录；点击展开可查看原始数据。页面合并高频更新并限制日志留存，HTTP 与标准输出保持原来的数据流。MCD 回传不写入固件快照和 SQLite 回放历史。
 
 ## 5. 本机自动测试
 

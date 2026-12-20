@@ -23,30 +23,99 @@ function highlight(row, line) {
   row.append(line.slice(pos));
 }
 
-function print(line, kind = "", snapshot) {
-  const log = $("log");
+// Bound both pending work and retained text. Large JSON is opened on demand;
+// formatting every telemetry sample would otherwise create thousands of spans.
+const logLimit = 600;
+const logCharLimit = 2 * 1024 * 1024;
+const highlightLimit = 1600;
+let pendingLogs = [], pendingChars = 0, logScheduled = false;
+let logEntries = [], retainedChars = 0, openedDetails = null;
+
+function print(line, kind = "", snapshot, summaryText) {
+  const entry = {line, kind, snapshot, summaryText};
+  pendingLogs.push(entry);
+  pendingChars += line.length;
+  while (pendingLogs.length > logLimit || (pendingChars > logCharLimit && pendingLogs.length > 1)) {
+    pendingChars -= pendingLogs.shift().line.length;
+  }
+  if (!logScheduled) {
+    logScheduled = true;
+    requestAnimationFrame(flushLogs);
+  }
+}
+
+function logRow(line, kind, expanded = false) {
   const row = document.createElement("div");
-  row.className = kind;
+  row.className = kind + (expanded ? " raw-json" : "");
   const start = line.search(/[\[{]/);
-  if (kind === "error" || start < 0) {
+  if (kind === "error" || start < 0 || line.length > (expanded ? 16000 : highlightLimit)) {
     row.textContent = line;
   } else {
     row.append(line.slice(0, start));
     highlight(row, line.slice(start));
   }
+  return row;
+}
+
+function logEntry({line, kind, snapshot, summaryText}) {
   if (snapshot && line.length > 500) {
-    const details = document.createElement("details");
-    const summary = label(details, "summary", "", "request");
     const known = Object.keys(snapshot.signal_meta).length;
     const total = Object.keys(snapshot.signals).length;
-    summary.append("snapshot  " + (snapshot.run || "—") + "  " + snapshot.status + "  ·  " + known + "/" + total + " 有值 · 展开 JSON");
-    details.append(row);
-    log.append(details);
-  } else {
-    log.append(row);
+    summaryText = "snapshot  " + (snapshot.run || "—") + "  " + snapshot.status + "  ·  " + known + "/" + total + " 有值";
   }
-  if (log.childElementCount > 1200) log.firstChild.remove();
-  log.scrollTop = log.scrollHeight;
+  if (!summaryText && line.length <= highlightLimit) return logRow(line, kind);
+  const details = document.createElement("details");
+  details.className = kind + " log-details";
+  label(details, "summary", (summaryText || "JSON · " + line.length.toLocaleString() + " 字符") + " · 展开 JSON", "request");
+  let raw = null;
+  details.ontoggle = () => {
+    if (details.open && details.isConnected) {
+      if (openedDetails && openedDetails !== details) openedDetails.open = false;
+      openedDetails = details;
+      if (!raw) {
+        raw = logRow(line, kind, true);
+        details.append(raw);
+      }
+    } else {
+      raw?.remove();
+      raw = null;
+      if (openedDetails === details) openedDetails = null;
+    }
+  };
+  return details;
+}
+
+function flushLogs() {
+  logScheduled = false;
+  if (!pendingLogs.length) return;
+  const log = $("log");
+  const follow = log.scrollHeight - log.scrollTop - log.clientHeight < 32;
+  const fragment = document.createDocumentFragment();
+  for (const entry of pendingLogs) {
+    const node = logEntry(entry);
+    logEntries.push({node, chars:entry.line.length});
+    retainedChars += entry.line.length;
+    fragment.append(node);
+  }
+  pendingLogs = [];
+  pendingChars = 0;
+  while (logEntries.length > logLimit || (retainedChars > logCharLimit && logEntries.length > 1)) {
+    const {node, chars} = logEntries.shift();
+    retainedChars -= chars;
+    if (openedDetails === node) openedDetails = null;
+    node.remove();
+  }
+  log.append(fragment);
+  if (follow) log.scrollTop = log.scrollHeight;
+}
+
+function clearLogs() {
+  pendingLogs = [];
+  pendingChars = 0;
+  logEntries = [];
+  retainedChars = 0;
+  openedDetails = null;
+  $("log").replaceChildren();
 }
 
 function controls() {
@@ -78,6 +147,7 @@ async function request(path, method = "GET") {
 }
 
 async function replay(method) {
+  if (method === "POST") selectSignalSource("replay");
   pending = true;
   controls();
   await request("replay", method);
@@ -86,7 +156,7 @@ async function replay(method) {
 }
 $("start").onclick = () => replay("POST");
 $("stop").onclick = () => replay("DELETE");
-$("clear").onclick = () => $("log").replaceChildren();
+$("clear").onclick = clearLogs;
 for (const button of document.querySelectorAll("[data-path]")) {
   button.onclick = () => request(button.dataset.path);
 }
@@ -163,6 +233,13 @@ const statusLabels = {idle:"等待回放",playing:"回放中",stopped:"已停止
 const cutSignals = ["cut.entry_active","cut.blade_enable_cmd","cut.ir2_active"];
 
 function updateScope() {
+  if ($("signal-source").value === "mcd") {
+    const mcd = latestMCD?.data;
+    $("scope").textContent = !online ? "连接中断" : !mcd ? "等待 MCD" :
+      (mcd.connected ? "已连接" : "等待回传") + " · RX " + mcd.rx_packets.toLocaleString() +
+      " · " + Object.keys(mcd.feedback || {}).length + " 项";
+    return;
+  }
   const status = live.run === $("run").value ? live.status : "idle";
   $("scope").textContent = online ? statusLabels[status] : "连接中断";
 }
@@ -175,8 +252,8 @@ function applyValue(name, value, meta, flash) {
   if (row.value === value) return;
   row.value = value;
   row.tr.classList.toggle("unknown", value === null);
-  row.reading.replaceChildren();
-  highlight(row.reading, JSON.stringify(value));
+  row.reading.textContent = JSON.stringify(value);
+  row.reading.className = "reading " + valueClass(value);
   row.animation?.cancel();
   if (flash && value !== null) {
     row.animation = row.tr.animate([
@@ -220,6 +297,101 @@ function renderRows() {
   }
   $("values").closest(".table-wrap").scrollTop = 0;
   syncRows();
+}
+
+// MCD publishes full images at a different cadence from individual replay events.
+// Keep just the newest image while the browser is busy or the tab is hidden.
+let latestMCD = null, mcdScheduled = false, lastMCDRender = -Infinity;
+let lastMCDLog = -Infinity, lastMCDStatus = "";
+const mcdRows = new Map();
+
+function valueClass(value) {
+  return value === null ? "literal-null" : typeof value === "boolean" ?
+    "literal-" + value : typeof value === "number" ? "number" : "";
+}
+
+function selectSignalSource(source) {
+  $("signal-source").value = source;
+  $("replay-table").hidden = source === "mcd";
+  $("mcd-table").hidden = source !== "mcd";
+  if (source === "mcd" && latestMCD) renderMCDRows(latestMCD.data);
+  updateScope();
+}
+$("signal-source").onchange = () => selectSignalSource($("signal-source").value);
+
+function renderMCDRows(data) {
+  const values = data.feedback || {};
+  const names = Object.keys(values);
+  if (names.length !== mcdRows.size || names.some(name => !mcdRows.has(name))) {
+    const fragment = document.createDocumentFragment();
+    mcdRows.clear();
+    for (const name of names) {
+      const tr = label(fragment, "tr", "", "");
+      label(tr, "td", name, "");
+      const reading = label(tr, "td", "", "");
+      mcdRows.set(name, {tr, reading});
+    }
+    $("mcd-values").replaceChildren(fragment);
+  }
+  for (const name of names) {
+    const row = mcdRows.get(name);
+    const value = values[name] ?? null;
+    const text = value == null ? "—" : typeof value === "number" ?
+      String(Number(value.toPrecision(8))) : String(value);
+    const changed = row.text !== undefined && row.text !== text && value !== null;
+    if (row.text !== text) {
+      row.text = text;
+      row.reading.textContent = text;
+      row.reading.className = valueClass(value);
+    }
+    if (row.value !== value) {
+      row.value = value;
+      row.reading.title = value == null ? "" : String(value);
+    }
+    if (row.changed !== changed) {
+      row.changed = changed;
+      row.tr.classList.toggle("changed", changed);
+    }
+  }
+}
+
+function mcdSummary(data) {
+  const peer = data.rx_peer || data.last_peer || "等待对端";
+  return "mcd  " + (data.connected ? "connected" : "waiting") + "  ·  " + peer +
+    "  ·  RX " + data.rx_packets.toLocaleString() + "  ·  " + data.last_bytes +
+    " B  ·  rejected " + data.rejected_packets.toLocaleString();
+}
+
+function acceptMCD(data, raw) {
+  latestMCD = {data, raw};
+  if (mcdScheduled) return;
+  mcdScheduled = true;
+  const delay = Math.max(0, 100 - (performance.now() - lastMCDRender));
+  setTimeout(() => requestAnimationFrame(renderMCD), delay);
+}
+
+function renderMCD(now) {
+  mcdScheduled = false;
+  if (!latestMCD) return;
+  lastMCDRender = now;
+  const {data, raw} = latestMCD;
+  const source = $("signal-source");
+  if (source.hidden) {
+    source.hidden = false;
+    if (!playing) selectSignalSource("mcd");
+  }
+  if (source.value === "mcd") {
+    renderMCDRows(data);
+    updateScope();
+  }
+  // A compact history sample each second, plus changes in link/error state.
+  // The latest complete frame is also available from GET /mcd at any time.
+  const status = [data.connected, data.rx_peer, data.rx_error, data.tx_error].join("|");
+  if (now - lastMCDLog >= 1000 || status !== lastMCDStatus) {
+    lastMCDLog = now;
+    lastMCDStatus = status;
+    print(raw, "mcd", undefined, mcdSummary(data));
+  }
 }
 
 function acceptLive({type,data}) {
@@ -280,6 +452,7 @@ const reference = [
 function openReference(item) {
   search.blur();
   if (item.definition) {
+    selectSignalSource("replay");
     const row = signalRows.get(item.definition.signal);
     if (row) {
       row.tr.scrollIntoView({block:"center"});
@@ -367,11 +540,26 @@ function connect() {
   const socket = new WebSocket(url);
   socket.onmessage = ({data}) => {
     const msg = JSON.parse(data);
+    if (msg.type === "mcd") {
+      acceptMCD(msg.data, data);
+      return;
+    }
     print(data.trimEnd(), msg.type, msg.type === "snapshot" ? msg.data : null);
     acceptLive(msg);
   };
   socket.onclose = () => {
     online = false;
+    latestMCD = null;
+    lastMCDStatus = "";
+    for (const row of mcdRows.values()) {
+      row.reading.textContent = "—";
+      row.reading.className = "literal-null";
+      row.reading.title = "";
+      row.tr.classList.remove("changed");
+      row.text = "—";
+      row.value = null;
+      row.changed = false;
+    }
     updateScope();
     controls();
     print("WebSocket 连接中断，重连后可查询历史事件。", "error");
