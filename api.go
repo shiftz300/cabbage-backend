@@ -27,6 +27,10 @@ func (a *API) routes() http.Handler {
 }
 
 func (a *API) routesWithMCD(adapter *mcdAdapter) http.Handler {
+	return a.routesWithMCDRecorder(adapter, nil)
+}
+
+func (a *API) routesWithMCDRecorder(adapter *mcdAdapter, recorder *mcdRecordingManager) http.Handler {
 	mux := http.NewServeMux()
 	files := http.FileServerFS(demoPage)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -44,6 +48,9 @@ func (a *API) routesWithMCD(adapter *mcdAdapter) http.Handler {
 	mux.HandleFunc("GET /api/v1/mcd/signals", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"items": adapter.signals()})
 	})
+	if recorder != nil {
+		registerMCDRecordingRoutes(mux, recorder, adapter)
+	}
 	mux.HandleFunc("GET /api/v1/signals", func(w http.ResponseWriter, r *http.Request) {
 		items, err := a.store.signals(r.Context())
 		if err != nil {

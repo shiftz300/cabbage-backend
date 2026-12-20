@@ -54,6 +54,11 @@ func run(ctx context.Context, addr, path, events, mcdPath string) error {
 	}
 	api := &API{store, newPlayer(dictionary...)}
 	defer api.player.stop()
+	recorder, err := newMCDRecordingManager(store.db, api.player)
+	if err != nil {
+		return fmt.Errorf("open MCD recordings: %w", err)
+	}
+	defer recorder.close()
 	server := http.Server{
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 5 * time.Second,
@@ -72,14 +77,14 @@ func run(ctx context.Context, addr, path, events, mcdPath string) error {
 		if err != nil {
 			return fmt.Errorf("load MCD config: %w", err)
 		}
-		adapter, err = startMCD(ctx, config, api.player)
+		adapter, err = startMCDWithRecorder(ctx, config, api.player, recorder)
 		if err != nil {
 			return err
 		}
 		defer adapter.close()
 		slog.Info("MCD UDP", "local", adapter.state().Local, "remote", adapter.state().Remote)
 	}
-	server.Handler = api.routesWithMCD(adapter)
+	server.Handler = api.routesWithMCDRecorder(adapter, recorder)
 	slog.Info("backend", "console", "http://"+listener.Addr().String()+"/", "db", path)
 	outputCtx, cancelOutput := context.WithCancel(ctx)
 	defer cancelOutput()

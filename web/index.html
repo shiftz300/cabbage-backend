@@ -39,6 +39,13 @@
       <button data-path="signals">GET /signals</button>
       <button data-path="parameters">GET /parameters</button>
     </div>
+    <div id="recording-controls" class="recording-controls" hidden>
+      <button id="mcd-record">● 录制 MCD</button>
+      <select id="mcd-recording" aria-label="MCD 录制记录"><option value="">选择录制记录</option></select>
+      <button id="mcd-play-recording" disabled>▶ 回放录制</button>
+      <button id="mcd-stop-recording-replay" hidden>停止回放 · 返回实时</button>
+      <span id="recording-status"></span>
+    </div>
   </nav>
   <div class="workspace">
     <section class="stream">
@@ -50,6 +57,7 @@
         <select id="signal-source" aria-label="信号来源" hidden>
           <option value="replay">回放</option>
           <option value="mcd">MCD UDP</option>
+          <option id="mcd-recorded-option" value="mcd-recorded" hidden>录制回放</option>
         </select>
       </h2>
       <div class="table-wrap">

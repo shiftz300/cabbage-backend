@@ -176,3 +176,15 @@ tr:hover td {background:#829cbd18}
 @media(min-width:850px) and (max-width:1520px){
   #motors #mcd-readings:not([hidden]) {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+.recording-controls:not([hidden]) {
+  grid-column:1/-1;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+}
+#mcd-record {color:#ff9eaf;border-color:#8d4755}
+#mcd-record.recording {background:#532c37;border-color:#ef8290}
+#mcd-recording {max-width:min(100%,370px)}
+#recording-status {font-size:11px}

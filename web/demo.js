@@ -207,7 +207,7 @@ function showTime(time) {
 }
 
 function syncReadings() {
-  if ($("signal-source").value === "mcd") return;
+  if ($("signal-source").value !== "replay") return;
   const active = live.run === $("run").value;
   for (const [key,update] of readings) update(active ? live.signals[key] : null);
   const times = active ? Object.values(live.signal_meta).map(m => m.t_ms) : [];
@@ -236,6 +236,12 @@ const statusLabels = {idle:"等待回放",playing:"回放中",stopped:"已停止
 const cutSignals = ["cut.entry_active","cut.blade_enable_cmd","cut.ir2_active"];
 
 function updateScope() {
+  if ($("signal-source").value === "mcd-recorded") {
+    const replay = latestMCDReplay?.data;
+    $("scope").textContent = replay ? (statusLabels[replay.status] || replay.status) +
+      " · " + (replay.position_ms / 1000).toFixed(1) + " / " + (replay.duration_ms / 1000).toFixed(1) + " s" : "等待录制回放";
+    return;
+  }
   if ($("signal-source").value === "mcd") {
     const mcd = latestMCD?.data;
     $("scope").textContent = !online ? "连接中断" : !mcd ? "等待 MCD" :
@@ -309,6 +315,20 @@ let lastMCDLog = -Infinity, lastMCDStatus = "";
 const mcdRows = new Map();
 let mcdDefinitions = new Map();
 let mcdDefinitionList = [];
+let latestMCDReplay = null;
+let recordedDefinitions = new Map(), recordedDefinitionList = [], recordedDefinitionID = "";
+let recordingList = [], activeRecording = null, recordingProgress = null;
+let recordingPending = false, recordingPolling = false, recordedRenderPending = false;
+let recordingOptionsKey = "", lastRecordedLog = -Infinity, lastRecordedStatus = "";
+
+function isRecordedSource() {
+  return $("signal-source").value === "mcd-recorded";
+}
+
+function currentMCDDefinitions() {
+  return isRecordedSource() ? recordedDefinitions : mcdDefinitions;
+}
+
 let renderedMCDDefinitions = null;
 const mcdMetrics = [
   ["udp_infeed_entry_distancesensor_1_triggered", "入口红外", "", 1],
@@ -334,11 +354,13 @@ function setupMCDReadings() {
 }
 
 function syncMCDReadings(data) {
-  const isMapped = mcdMetrics.some(([signal]) => mcdDefinitions.has(signal) || Object.hasOwn(data?.feedback || {}, signal));
+  const isMapped = mcdMetrics.some(([signal]) => currentMCDDefinitions().has(signal) || Object.hasOwn(data?.feedback || {}, signal));
   $("mcd-readings").hidden = !isMapped;
-  $("sample").textContent = "NX MCD · 实时仿真";
+  const recorded = isRecordedSource();
+  $("sample").textContent = recorded ? "NX MCD · 录制回放" : "NX MCD · 实时仿真";
   $("readings-note").textContent = "仿真反馈 · 转速由角速度换算 · — 未收到数据";
-  $("elapsed").textContent = data?.last_rx ? "最近回传 " + new Date(data.last_rx).toLocaleTimeString() : "等待 MCD";
+  $("elapsed").textContent = recorded ? (data ? (data.position_ms / 1000).toFixed(2) + " / " + (data.duration_ms / 1000).toFixed(2) + " s" : "等待回放") :
+    (data?.last_rx ? "最近回传 " + new Date(data.last_rx).toLocaleTimeString() : "等待 MCD");
   for (const [signal, , , scale] of mcdMetrics) {
     const raw = data?.feedback?.[signal];
     const text = raw == null ? "—" : String(Number((Number(raw)*scale).toFixed(3)));
@@ -357,13 +379,14 @@ function valueClass(value) {
 
 function selectSignalSource(source) {
   $("signal-source").value = source;
-  $("replay-table").hidden = source === "mcd";
-  $("mcd-table").hidden = source !== "mcd";
-  if (source === "mcd") {
+  $("replay-table").hidden = source !== "replay";
+  $("mcd-table").hidden = source === "replay";
+  if (source !== "replay") {
     $("machine").hidden = true;
     $("cut").hidden = true;
-    if (latestMCD) renderMCDRows(latestMCD.data);
-    syncMCDReadings(latestMCD?.data);
+    const data = source === "mcd-recorded" ? latestMCDReplay?.data : latestMCD?.data;
+    if (data) renderMCDRows(data);
+    syncMCDReadings(data);
   } else {
     $("mcd-readings").hidden = true;
     $("sample").textContent = $("run").value;
@@ -379,9 +402,11 @@ $("signal-source").onchange = () => selectSignalSource($("signal-source").value)
 function renderMCDRows(data) {
   const values = data.feedback || {};
   const names = Object.keys(values);
-  if (renderedMCDDefinitions !== mcdDefinitions ||
+  const definitions = currentMCDDefinitions();
+  if (renderedMCDDefinitions !== definitions ||
       names.length !== mcdRows.size || names.some(name => !mcdRows.has(name))) {
-    const ordered = mcdDefinitionList.filter(def => Object.hasOwn(values, def.signal));
+    const list = isRecordedSource() ? recordedDefinitionList : mcdDefinitionList;
+    const ordered = list.filter(def => Object.hasOwn(values, def.signal));
     const known = new Set(ordered.map(def => def.signal));
     for (const name of names) {
       if (!known.has(name)) ordered.push({signal:name, label:name, category:"MCD"});
@@ -407,7 +432,7 @@ function renderMCDRows(data) {
       mcdRows.set(def.signal, {tr, reading});
     }
     $("mcd-values").replaceChildren(fragment);
-    renderedMCDDefinitions = mcdDefinitions;
+    renderedMCDDefinitions = definitions;
   }
   for (const name of names) {
     const row = mcdRows.get(name);
@@ -456,6 +481,7 @@ function renderMCD(now) {
     source.hidden = false;
     if (!playing) selectSignalSource("mcd");
   }
+  updateRecordingControls();
   if (source.value === "mcd") {
     renderMCDRows(data);
     syncMCDReadings(data);
@@ -463,12 +489,177 @@ function renderMCD(now) {
   }
   // A compact history sample each second, plus changes in link/error state.
   // The latest complete frame is also available from GET /mcd at any time.
+  if (isRecordedSource()) return;
   const status = [data.connected, data.rx_peer, data.rx_error, data.tx_error].join("|");
   if (now - lastMCDLog >= 1000 || status !== lastMCDStatus) {
     lastMCDLog = now;
     lastMCDStatus = status;
     print(raw, "mcd", undefined, mcdSummary(data));
   }
+}
+
+function durationLabel(ms) {
+  return (ms / 1000).toFixed(1) + " s";
+}
+
+function updateRecordingControls() {
+  $("recording-controls").hidden = !latestMCD?.data?.enabled && !recordingList.length && !activeRecording;
+  const record = $("mcd-record");
+  record.textContent = activeRecording ? "■ 停止并保存" : "● 录制 MCD";
+  record.classList.toggle("recording", !!activeRecording);
+  record.disabled = recordingPending || !online || (!activeRecording && !latestMCD?.data?.enabled);
+  const saved = recordingList.filter(item => item.status !== "recording" && item.frame_count > 0);
+  const key = saved.map(item => item.id + ":" + item.frame_count).join("|");
+  const selector = $("mcd-recording");
+  if (key !== recordingOptionsKey) {
+    const previous = selector.value;
+    selector.replaceChildren();
+    const placeholder = label(selector, "option", "选择录制记录", "");
+    placeholder.value = "";
+    for (const item of saved) {
+      const option = label(selector, "option",
+        new Date(item.started_at).toLocaleString() + " · " + durationLabel(item.duration_ms) +
+        " · " + item.frame_count.toLocaleString() + " 帧" + (item.status === "completed" ? "" : " · " + item.status), "");
+      option.value = item.id;
+    }
+    selector.value = saved.some(item => item.id === previous) ? previous : saved[0]?.id || "";
+    recordingOptionsKey = key;
+  }
+  const replayActive = recordingProgress?.status === "playing";
+  selector.disabled = recordingPending || replayActive;
+  $("mcd-play-recording").disabled = recordingPending || !online || !selector.value || replayActive;
+  $("mcd-stop-recording-replay").hidden = !replayActive && !isRecordedSource();
+  $("mcd-stop-recording-replay").disabled = recordingPending;
+  if (latestMCDReplay || recordingProgress) {
+    $("mcd-recorded-option").hidden = false;
+    $("signal-source").hidden = false;
+  }
+  const status = $("recording-status");
+  status.textContent = activeRecording ?
+    "● 录制中 · " + activeRecording.frame_count.toLocaleString() + " 帧 · " + durationLabel(activeRecording.duration_ms) :
+    replayActive ? "回放中 · " + durationLabel(recordingProgress.position_ms) + " / " + durationLabel(recordingProgress.duration_ms) :
+    saved.length ? saved.length + " 份录制" : "录制原始 UDP 数据";
+}
+
+async function requestRecording(path, method = "GET", body) {
+  const options = {method};
+  if (body) {
+    options.headers = {"Content-Type":"application/json"};
+    options.body = JSON.stringify(body);
+  }
+  if (method !== "GET") print("> " + method + " /api/v1/" + path + (body ? " " + options.body : ""), "request");
+  const response = await fetch("/api/v1/" + path, options);
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || "HTTP " + response.status);
+  return result;
+}
+
+async function loadRecordedDefinitions(id) {
+  if (recordedDefinitionID === id) return;
+  const defs = await items("mcd/recordings/" + encodeURIComponent(id) + "/signals");
+  const order = {"机构状态":0,"链节转动":1,"挡条位置":2,"链节位置":3};
+  defs.sort((a,b) => (order[a.category] ?? 4) - (order[b.category] ?? 4) || a.offset - b.offset);
+  recordedDefinitionID = id;
+  recordedDefinitionList = defs;
+  recordedDefinitions = new Map(defs.map(d => [d.signal,d]));
+  if (isRecordedSource() && latestMCDReplay?.data.id === id) renderMCDRows(latestMCDReplay.data);
+}
+
+async function refreshRecordings(includeCurrent = false) {
+  if (recordingPolling) return;
+  recordingPolling = true;
+  try {
+    const list = await requestRecording("mcd/recordings" + (includeCurrent ? "?current=1" : ""));
+    recordingList = list.items || [];
+    activeRecording = list.active;
+    // WebSocket is authoritative for an ongoing replay; restore a saved
+    // final image or recover when this page connects mid-replay.
+    if (list.current && (!latestMCDReplay || latestMCDReplay.data.replay_id < list.current.replay_id ||
+        (latestMCDReplay.data.replay_id === list.current.replay_id &&
+         (latestMCDReplay.data.frame < list.current.frame || latestMCDReplay.data.status !== list.current.status)))) {
+      acceptRecordedFrame(list.current, JSON.stringify({type:"mcd_replay",data:list.current}));
+    } else if (list.playback && (!recordingProgress ||
+        recordingProgress.replay_id < list.playback.replay_id ||
+        (recordingProgress.replay_id === list.playback.replay_id &&
+          recordingProgress.frame <= list.playback.frame))) {
+      recordingProgress = list.playback;
+    }
+    updateRecordingControls();
+  } catch (err) {
+    // The status request is retried on the next interval.
+  } finally {
+    recordingPolling = false;
+  }
+}
+
+async function recordingAction(action) {
+  if (recordingPending) return;
+  recordingPending = true;
+  updateRecordingControls();
+  try {
+    await action();
+  } catch (err) {
+    print("MCD 录制回放：" + err.message, "error");
+  } finally {
+    recordingPending = false;
+    await refreshRecordings();
+    updateRecordingControls();
+  }
+}
+
+$("mcd-record").onclick = () => recordingAction(async () => {
+  const result = activeRecording ?
+    await requestRecording("mcd/recording","DELETE") :
+    await requestRecording("mcd/recordings","POST");
+  activeRecording = result.status === "recording" ? result : null;
+  print(JSON.stringify(result), "mcd");
+  await refreshRecordings();
+  if (result.status !== "recording" && result.frame_count > 0) $("mcd-recording").value = result.id;
+});
+$("mcd-recording").onchange = updateRecordingControls;
+$("mcd-play-recording").onclick = () => recordingAction(async () => {
+  const id = $("mcd-recording").value;
+  if (!id) return;
+  await loadRecordedDefinitions(id);
+  lastRecordedLog = -Infinity;
+  lastRecordedStatus = "";
+  const result = await requestRecording("mcd/replay","POST",{id});
+  if (!latestMCDReplay || latestMCDReplay.data.replay_id !== result.replay_id) {
+    latestMCDReplay = {data:result,raw:JSON.stringify({type:"mcd_replay",data:result})};
+  }
+  recordingProgress = latestMCDReplay.data;
+  $("mcd-recorded-option").hidden = false;
+  $("signal-source").hidden = false;
+  selectSignalSource("mcd-recorded");
+});
+$("mcd-stop-recording-replay").onclick = () => recordingAction(async () => {
+  if (recordingProgress?.status === "playing") await requestRecording("mcd/replay","DELETE");
+  selectSignalSource("mcd");
+});
+
+function acceptRecordedFrame(data, raw) {
+  latestMCDReplay = {data, raw};
+  recordingProgress = data;
+  updateRecordingControls();
+  if (recordedDefinitionID !== data.id) {
+    loadRecordedDefinitions(data.id).catch(err => print("读取录制字段表：" + err.message, "error"));
+  }
+  if (!isRecordedSource() || recordedRenderPending) return;
+  recordedRenderPending = true;
+  requestAnimationFrame(now => {
+    recordedRenderPending = false;
+    if (!isRecordedSource() || !latestMCDReplay) return;
+    const {data,raw} = latestMCDReplay;
+    renderMCDRows(data);
+    syncMCDReadings(data);
+    updateScope();
+    if (now - lastRecordedLog >= 1000 || lastRecordedStatus !== data.status) {
+      print(raw, "mcd", undefined, "mcd replay  " + data.status + "  ·  " + durationLabel(data.position_ms) +
+        " / " + durationLabel(data.duration_ms) + "  ·  frame " + data.frame);
+      lastRecordedLog = now;
+      lastRecordedStatus = data.status;
+    }
+  });
 }
 
 function acceptLive({type,data}) {
@@ -532,6 +723,11 @@ const reference = [
   ["GET","health","服务和存储健康检查"],
   ["GET","mcd","NX MCD UDP / 仿真回传、连接状态、收发报文"],
   ["GET","mcd/signals","MCD 字段表、信号、NX 对象、单位和字节偏移"],
+  ["GET","mcd/recordings","MCD 录制记录及回放状态"],
+  ["POST","mcd/recordings","开始录制实时 UDP 数据"],
+  ["DELETE","mcd/recording","停止录制并保存"],
+  ["POST","mcd/replay","回放录制记录 · id"],
+  ["DELETE","mcd/replay","停止录制回放"],
   ["GET","runs","实验列表、事件数、时长"],
   ["GET","state","当前快照 · status / signals / signal_meta"],
   ["GET","runs/{id}/events","所选实验原始事件 · seq / t_ms / signal / value"],
@@ -544,7 +740,7 @@ const reference = [
 function openReference(item) {
   search.blur();
   if (item.definition) {
-    selectSignalSource(item.mcd ? "mcd" : "replay");
+    selectSignalSource(item.mcd ? (isRecordedSource() ? "mcd-recorded" : "mcd") : "replay");
     const row = (item.mcd ? mcdRows : signalRows).get(item.definition.signal);
     if (row) {
       row.tr.scrollIntoView({block:"center"});
@@ -580,7 +776,7 @@ function searchReference() {
     for (const d of dictionary) {
       entries.push({name:d.signal,detail:d.label + " · " + d.unit,definition:d});
     }
-    for (const d of mcdDefinitionList) {
+    for (const d of isRecordedSource() ? recordedDefinitionList : mcdDefinitionList) {
       entries.push({name:d.signal,detail:[d.label,d.unit,d.object].filter(Boolean).join(" · "),definition:d,mcd:true});
     }
   }
@@ -633,11 +829,15 @@ function connect() {
   const url = new URL("/api/v1/live", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url);
-  socket.onopen = loadMCDReference;
+  socket.onopen = () => { loadMCDReference(); refreshRecordings(true); };
   socket.onmessage = ({data}) => {
     const msg = JSON.parse(data);
     if (msg.type === "mcd") {
       acceptMCD(msg.data, data);
+      return;
+    }
+    if (msg.type === "mcd_replay") {
+      acceptRecordedFrame(msg.data, data);
       return;
     }
     print(data.trimEnd(), msg.type, msg.type === "snapshot" ? msg.data : null);
@@ -656,7 +856,8 @@ function connect() {
       row.value = null;
       row.changed = false;
     }
-    if ($("signal-source").value === "mcd") syncMCDReadings(null);
+    if ($("signal-source").value !== "replay") syncMCDReadings(null);
+    updateRecordingControls();
     updateScope();
     controls();
     print("WebSocket 连接中断，重连后可查询历史事件。", "error");
@@ -668,3 +869,4 @@ setupMCDReadings();
 selectRun();
 connect();
 loadReference();
+setInterval(() => refreshRecordings(), 1000);

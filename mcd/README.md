@@ -101,3 +101,24 @@ go test -run 'TestMCD' -v .
 ```
 
 测试用另一 UDP socket 模拟 MCD，验证回放数据发送、合法反馈接收、字节序、错误包、超时、HTTP 状态、回放停止归零。
+
+## 录制与回放
+
+控制台的「录制 MCD」按钮保存每一帧合法 UDP 原始数据和到达时刻，独立于浏览器的采样频率。「停止并保存」结束录制。在录制记录下拉框选中已保存记录后点击「回放录制」，按原始相对时间在网页显示反馈；停止回放可返回实时 MCD 数据。回放仅在后端和浏览器之间传递数据，不向 NX 发送报文。
+
+录制使用现有 SQLite 数据库中的 mcd_recordings 和 mcd_recording_frames 表，连同当前字段表及换算规则保存，因此修改 NX 信号映射后仍可回放旧记录。写盘队列有容量限制，异常时保留已提交帧并标记错误。重启后可读取已保存记录，非正常退出的录制会标记为 interrupted。
+
+| 方法 | 路径（以 /api/v1/mcd 开头） |
+| --- | --- |
+| GET | /recordings |
+| POST | /recordings |
+| DELETE | /recording |
+| GET | /recordings/{id}/signals |
+| POST | /replay，JSON 请求包含 id |
+| DELETE | /replay |
+
+录制回放通过现有 WebSocket 的 mcd_replay 消息推送，浏览器按约 5 Hz 显示完整反馈快照。存储原始采样率不受显示频率限制。
+
+## 当前电控无法直接采集的仿真字段
+
+[269 项删除清单](unsupported-hardware-signals.csv) 按 NX 原始信号名称、对象、属性及现有偏移列出没有对应实机反馈来源的字段。保留两路红外触发信号，第二路与固件 PA5 的物理对应仍需核对。更新 NX UDP 发送映射后，重新导出字段表并同步至后端；已有录制保留原映射。

@@ -78,11 +78,12 @@ type mcdState struct {
 }
 
 type mcdAdapter struct {
-	config mcdConfig
-	conn   *net.UDPConn
-	remote *net.UDPAddr
-	order  binary.ByteOrder
-	player *Player
+	config   mcdConfig
+	conn     *net.UDPConn
+	remote   *net.UDPAddr
+	order    binary.ByteOrder
+	player   *Player
+	recorder *mcdRecordingManager
 
 	mu      sync.RWMutex
 	current mcdState
@@ -91,6 +92,10 @@ type mcdAdapter struct {
 }
 
 func startMCD(ctx context.Context, c mcdConfig, p *Player) (*mcdAdapter, error) {
+	return startMCDWithRecorder(ctx, c, p, nil)
+}
+
+func startMCDWithRecorder(ctx context.Context, c mcdConfig, p *Player, recorder *mcdRecordingManager) (*mcdAdapter, error) {
 	if c.IntervalMS < 1 || c.IntervalMS > 1000 || c.TimeoutMS < c.IntervalMS || c.TimeoutMS > 60000 {
 		return nil, fmt.Errorf("invalid MCD interval_ms or timeout_ms")
 	}
@@ -152,7 +157,7 @@ func startMCD(ctx context.Context, c mcdConfig, p *Player) (*mcdAdapter, error) 
 		remoteLabel = c.Remote
 	}
 	a := &mcdAdapter{
-		config: c, conn: conn, remote: remote, order: order, player: p,
+		config: c, conn: conn, remote: remote, order: order, player: p, recorder: recorder,
 		current: mcdState{Enabled: true, ReceiveOnly: receiveOnly, Local: conn.LocalAddr().String(), Remote: remoteLabel, Feedback: c.RX.unknown()},
 		cancel:  cancel, done: make(chan struct{}),
 	}
@@ -306,6 +311,7 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 		}
 		s.RXPeer = receivePeer.String()
 		lastRX = time.Now()
+		a.recorder.capture(rx[:n], lastRX)
 		publish = publish || !s.Connected || s.RXError != "" || !maps.Equal(s.Feedback, values)
 		s.Connected = true
 		s.RXPackets++
