@@ -1,9 +1,9 @@
 {
   "protocol": "NX12 native MCD UDP",
-  "connection": "CabbageTelemetry",
-  "update_seconds": 0.05,
   "wire_byte_order": "big",
+  "connection": "CabbageTelemetry",
   "packet_bytes": 2,
+  "update_seconds": 0.05,
   "channels": [
     {
       "name": "udp_infeed_entry_distancesensor_1_triggered",
@@ -13,7 +13,7 @@
       "offset": 0,
       "unit": null,
       "wire_unit": null,
-      "wire_to_named_unit": 1.0
+      "wire_to_named_unit": 1
     },
     {
       "name": "udp_infeed_side_distancesensor_1_triggered",
@@ -23,7 +23,7 @@
       "offset": 1,
       "unit": null,
       "wire_unit": null,
-      "wire_to_named_unit": 1.0
+      "wire_to_named_unit": 1
     }
   ]
 }

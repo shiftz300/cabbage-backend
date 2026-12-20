@@ -125,7 +125,7 @@ go test -run 'TestMCD' -v .
 
 ## 两路红外精简配置
 
-Windows 删除 269 项仿真专有输出后，Mac 实测 UDP 数据报为 2 字节。临时 [精简字段表](channels-electrical.json) 按上一份字段表中的保留顺序解释为入口红外（偏移 0）、侧向红外（偏移 1），两者取 bit 0。正式发送顺序以 Windows 重新导出的字段表为准。
+Windows 删除 269 项仿真专有输出后，Mac 实测 UDP 数据报为 2 字节。[正式精简字段表](channels-electrical.json) 来自 MCD UDP 交接包 20261221-003349 中的 mcd_udp_channels.json，原生 NX 回读和 signal-table.csv 均核对一致。入口红外位于偏移 0，侧向红外位于偏移 1，两者取 bit 0。Mac 实测未触发报文为 0000，四种布尔组合另有自动解码测试覆盖。
 
 ```sh
 go run . -mcd mcd/udp-nx12-electrical.json
