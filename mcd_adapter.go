@@ -61,6 +61,7 @@ type mcdState struct {
 	ReceiveOnly  bool           `json:"receive_only"`
 	Connected    bool           `json:"connected"`
 	Local        string         `json:"local,omitempty"`
+	Target       string         `json:"target,omitempty"`
 	Remote       string         `json:"remote,omitempty"`
 	RXPeer       string         `json:"rx_peer,omitempty"`
 	LastPeer     string         `json:"last_peer,omitempty"`
@@ -77,13 +78,20 @@ type mcdState struct {
 	Feedback     map[string]any `json:"feedback"`
 }
 
+type mcdTargetChange struct {
+	address *net.UDPAddr
+	label   string
+	reply   chan mcdState
+}
+
 type mcdAdapter struct {
-	config   mcdConfig
-	conn     *net.UDPConn
-	remote   *net.UDPAddr
-	order    binary.ByteOrder
-	player   *Player
-	recorder *mcdRecordingManager
+	config        mcdConfig
+	conn          *net.UDPConn
+	remote        *net.UDPAddr
+	order         binary.ByteOrder
+	player        *Player
+	recorder      *mcdRecordingManager
+	targetChanges chan mcdTargetChange
 
 	mu      sync.RWMutex
 	current mcdState
@@ -135,34 +143,62 @@ func startMCDWithRecorder(ctx context.Context, c mcdConfig, p *Player, recorder 
 	if err != nil {
 		return nil, fmt.Errorf("MCD local: %w", err)
 	}
-	remoteAddress := c.Remote
-	autoPeer := strings.HasPrefix(remoteAddress, "auto:")
-	if autoPeer {
-		remoteAddress = strings.TrimPrefix(remoteAddress, "auto")
-	}
-	remote, err := net.ResolveUDPAddr("udp4", remoteAddress)
+	remote, remoteLabel, err := resolveMCDTarget(c.Remote)
 	if err != nil {
-		return nil, fmt.Errorf("MCD remote: %w", err)
-	}
-	if remote.Port == 0 || (!autoPeer && (remote.IP.IsUnspecified() || remote.IP.IsMulticast() || remote.IP.Equal(net.IPv4bcast) || len(remote.IP) == 0)) {
-		return nil, fmt.Errorf("MCD remote must be a unicast IPv4 address and nonzero port")
+		return nil, err
 	}
 	conn, err := net.ListenUDP("udp4", local)
 	if err != nil {
 		return nil, fmt.Errorf("MCD listen: %w", err)
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	remoteLabel := remote.String()
-	if autoPeer {
-		remoteLabel = c.Remote
-	}
 	a := &mcdAdapter{
-		config: c, conn: conn, remote: remote, order: order, player: p, recorder: recorder,
-		current: mcdState{Enabled: true, ReceiveOnly: receiveOnly, Local: conn.LocalAddr().String(), Remote: remoteLabel, Feedback: c.RX.unknown()},
+		config: c, conn: conn, remote: remote, order: order, player: p, recorder: recorder, targetChanges: make(chan mcdTargetChange),
+		current: mcdState{Enabled: true, ReceiveOnly: receiveOnly, Local: conn.LocalAddr().String(), Target: remoteLabel, Remote: remoteLabel, Feedback: c.RX.unknown()},
 		cancel:  cancel, done: make(chan struct{}),
 	}
 	go a.loop(ctx)
 	return a, nil
+}
+
+func resolveMCDTarget(value string) (*net.UDPAddr, string, error) {
+	value = strings.TrimSpace(value)
+	remoteAddress := value
+	autoPeer := strings.HasPrefix(remoteAddress, "auto:")
+	if autoPeer {
+		remoteAddress = strings.TrimPrefix(remoteAddress, "auto")
+	}
+	remote, err := net.ResolveUDPAddr("udp4", remoteAddress)
+	if err != nil {
+		return nil, "", fmt.Errorf("MCD target: %w", err)
+	}
+	if remote.Port == 0 || (!autoPeer && (remote.IP.IsUnspecified() || remote.IP.IsMulticast() || remote.IP.Equal(net.IPv4bcast) || len(remote.IP) == 0)) {
+		return nil, "", fmt.Errorf("MCD target must be a unicast IPv4 address with a nonzero port, or auto:port")
+	}
+	label := remote.String()
+	if autoPeer {
+		label = "auto:" + fmt.Sprint(remote.Port)
+	}
+	return remote, label, nil
+}
+
+// Change the peer at runtime on the receiver goroutine. The UDP socket retains
+// its local port so NX can continue sending even when the target is edited.
+func (a *mcdAdapter) setTarget(ctx context.Context, address *net.UDPAddr, label string) (mcdState, error) {
+	change := mcdTargetChange{address: address, label: label, reply: make(chan mcdState, 1)}
+	select {
+	case a.targetChanges <- change:
+	case <-ctx.Done():
+		return mcdState{}, ctx.Err()
+	case <-a.done:
+		return mcdState{}, fmt.Errorf("MCD adapter stopped")
+	}
+	select {
+	case state := <-change.reply:
+		return state, nil
+	case <-a.done:
+		return mcdState{}, fmt.Errorf("MCD adapter stopped")
+	}
 }
 
 func (l mcdLayout) unknown() map[string]any {
@@ -230,6 +266,29 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 	publish := true
 	for ctx.Err() == nil {
 		now := time.Now()
+		select {
+		case change := <-a.targetChanges:
+			// Stop any former simulated command before switching a TX peer.
+			if len(tx) != 0 && len(remote.IP) != 0 {
+				clear(tx)
+				a.conn.SetWriteDeadline(now.Add(interval))
+				a.conn.WriteToUDP(tx, remote)
+			}
+			remote = change.address
+			receivePeer = nil
+			if len(remote.IP) != 0 {
+				receivePeer = remote
+			}
+			lastRX = time.Time{}
+			nextSend = now
+			s = mcdState{Enabled: true, ReceiveOnly: s.ReceiveOnly, Local: s.Local,
+				Target: change.label, Remote: change.label, Feedback: c.RX.unknown()}
+			a.update(s, true)
+			lastPublish = now
+			publish = false
+			change.reply <- s
+		default:
+		}
 		if s.Connected && now.Sub(lastRX) >= timeout {
 			s.Connected = false
 			s.Feedback = c.RX.unknown()

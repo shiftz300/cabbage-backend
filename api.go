@@ -45,6 +45,35 @@ func (a *API) routesWithMCDRecorder(adapter *mcdAdapter, recorder *mcdRecordingM
 	mux.HandleFunc("GET /api/v1/mcd", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, adapter.state())
 	})
+	mux.HandleFunc("POST /api/v1/mcd/target", func(w http.ResponseWriter, r *http.Request) {
+		if adapter == nil {
+			problem(w, 409, "MCD adapter disabled")
+			return
+		}
+		var req struct {
+			Target string `json:"target"`
+		}
+		if err := decodeJSON(http.MaxBytesReader(w, r.Body, 4096), &req); err != nil {
+			problem(w, 400, "expected target IPv4 address and UDP port")
+			return
+		}
+		target, label, err := resolveMCDTarget(req.Target)
+		if err != nil {
+			problem(w, 400, err.Error())
+			return
+		}
+		if !recorder.beginTargetChange() {
+			problem(w, 409, "stop recording before changing target")
+			return
+		}
+		defer recorder.endTargetChange()
+		state, err := adapter.setTarget(r.Context(), target, label)
+		if err != nil {
+			problem(w, 503, err.Error())
+			return
+		}
+		respond(w, 200, state)
+	})
 	mux.HandleFunc("GET /api/v1/mcd/signals", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"items": adapter.signals()})
 	})

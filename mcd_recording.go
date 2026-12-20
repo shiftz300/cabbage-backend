@@ -96,11 +96,12 @@ type mcdPlaybackSession struct {
 }
 
 type mcdRecordingManager struct {
-	db       *sql.DB
-	player   *Player
-	mu       sync.Mutex
-	active   *mcdRecordingSession
-	playback *mcdPlaybackSession
+	db             *sql.DB
+	player         *Player
+	mu             sync.Mutex
+	active         *mcdRecordingSession
+	playback       *mcdPlaybackSession
+	targetChanging bool
 }
 
 var (
@@ -120,10 +121,33 @@ func newMCDRecordingManager(db *sql.DB, player *Player) (*mcdRecordingManager, e
 	return &mcdRecordingManager{db: db, player: player}, nil
 }
 
+// Keep each recording associated with the source endpoint it started with.
+func (r *mcdRecordingManager) beginTargetChange() bool {
+	if r == nil {
+		return true
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.active != nil || r.targetChanging {
+		return false
+	}
+	r.targetChanging = true
+	return true
+}
+
+func (r *mcdRecordingManager) endTargetChange() {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.targetChanging = false
+	r.mu.Unlock()
+}
+
 func (r *mcdRecordingManager) start(ctx context.Context, adapter *mcdAdapter) (mcdRecordingInfo, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.active != nil {
+	if r.active != nil || r.targetChanging {
 		return mcdRecordingInfo{}, errMCDRecordingBusy
 	}
 	now := time.Now()

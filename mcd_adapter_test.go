@@ -299,3 +299,73 @@ func TestMCDReceiveOnly(t *testing.T) {
 		t.Fatal("receive-only adapter sent a packet")
 	}
 }
+
+func TestMCDTargetSwitch(t *testing.T) {
+	c, err := loadMCDConfig("mcd/udp-nx12-monitoring.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	openPeer := func() *net.UDPConn {
+		peer, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return peer
+	}
+	first, second := openPeer(), openPeer()
+	defer first.Close()
+	defer second.Close()
+	c.Local, c.Remote = "127.0.0.1:0", first.LocalAddr().String()
+	player := newPlayer()
+	a, err := startMCD(t.Context(), c, player)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.close()
+	address := a.conn.LocalAddr().(*net.UDPAddr)
+	frame := make([]byte, c.RX.Bytes)
+	frame[0] = 1
+	if _, err := first.WriteToUDP(frame, address); err != nil {
+		t.Fatal(err)
+	}
+	wait := func(want func(mcdState) bool) mcdState {
+		t.Helper()
+		for deadline := time.Now().Add(2 * time.Second); ; {
+			s := a.state()
+			if want(s) {
+				return s
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("target state did not converge", s)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	before := wait(func(s mcdState) bool { return s.Connected && s.RXPackets == 1 })
+	handler := (&API{player: player}).routesWithMCD(a)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/mcd/target",
+		bytes.NewBufferString(`{"target":"`+second.LocalAddr().String()+`"}`))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, req)
+	var changed mcdState
+	if err := json.Unmarshal(response.Body.Bytes(), &changed); err != nil || response.Code != 200 ||
+		changed.Local != before.Local || changed.Target != second.LocalAddr().String() || changed.Connected ||
+		changed.RXPackets != 0 {
+		t.Fatal("target switch", response.Code, changed, err)
+	}
+	if _, err := first.WriteToUDP(frame, address); err != nil {
+		t.Fatal(err)
+	}
+	wait(func(s mcdState) bool { return s.Rejected == 1 && !s.Connected })
+	frame[0], frame[1] = 0, 1
+	if _, err := second.WriteToUDP(frame, address); err != nil {
+		t.Fatal(err)
+	}
+	after := wait(func(s mcdState) bool {
+		return s.Connected && s.RXPackets == 1 && s.RXPeer == second.LocalAddr().String()
+	})
+	if after.Feedback["udp_infeed_entry_distancesensor_1_triggered"] != false ||
+		after.Feedback["udp_infeed_side_distancesensor_1_triggered"] != true {
+		t.Fatal("incorrect new peer feedback", after.Feedback)
+	}
+}

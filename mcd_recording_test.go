@@ -62,6 +62,7 @@ func TestMCDRecordingAndReplay(t *testing.T) {
 	request("POST", "recordings", "", 201, &created)
 	var conflict map[string]string
 	request("POST", "recordings", "", 409, &conflict)
+	request("POST", "target", `{"target":"127.0.0.1:50004"}`, 409, &conflict)
 	// Record more frames than the sampled WebSocket stream would publish.
 	for i := 0; i < 6; i++ {
 		packet := make([]byte, 1084)

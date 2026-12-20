@@ -5,44 +5,65 @@ const machineRun = "machine-mock-01";
 
 let online = false, playing = false, pending = false;
 
-function backendOrigin(input) {
-  const value = input.trim();
-  if (!value) throw Error("请输入 IP 和端口");
-  const explicitScheme = value.includes("://");
-  let url;
-  try {
-    url = new URL(explicitScheme ? value : "http://" + value);
-  } catch {
-    throw Error("地址格式无效，例如 192.168.42.210:8080");
+const targetAddress = $("target-address");
+const targetError = $("target-error");
+let targetEditing = false, targetPending = false, targetEnabled = false;
+
+function syncMCDTarget(data) {
+  targetEnabled = !!data?.enabled;
+  if (data?.enabled && !targetEditing && !targetPending) {
+    targetAddress.value = data.target || data.remote || "";
   }
-  if (!["http:", "https:"].includes(url.protocol) || !url.hostname ||
-      url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
-    throw Error("请输入 HTTP(S) 后端地址及端口");
-  }
-  // Bare addresses use the backend's normal HTTP port unless a port was supplied.
-  if (!explicitScheme && !/:\d+\/?$/.test(value)) url.port = "8080";
-  return url.origin;
+  $("target-apply").disabled = !online || !targetEnabled || targetPending;
+  const status = $("target-status");
+  status.textContent = !online ? "等待后端" : !targetEnabled ? "UDP 未启用" :
+    data.connected ? "MCD 已连接" : "等待回传";
+  status.classList.toggle("online", !!data?.connected);
+  status.title = data?.enabled ? [
+    data.local && "本地监听 " + data.local,
+    data.last_peer && "发送端 " + data.last_peer,
+    data.last_rx && "最近回传 " + new Date(data.last_rx).toLocaleTimeString(),
+    data.rx_error
+  ].filter(Boolean).join(" · ") : "";
 }
 
-const backendAddress = $("backend-address");
-const backendError = $("backend-error");
-backendAddress.value = location.host;
-backendAddress.addEventListener("input", () => { backendError.hidden = true; });
-$("backend-connect").onsubmit = event => {
+targetAddress.addEventListener("input", () => {
+  targetEditing = true;
+  targetError.hidden = true;
+});
+$("target-connect").onsubmit = async event => {
   event.preventDefault();
+  if (targetPending) return;
+  const target = targetAddress.value.trim();
+  if (!target) return;
+  targetPending = true;
+  targetAddress.disabled = true;
+  $("target-apply").disabled = true;
+  targetError.hidden = true;
+  print("> POST /api/v1/mcd/target " + JSON.stringify({target}), "request");
   try {
-    const target = backendOrigin(backendAddress.value);
-    backendError.hidden = true;
-    // Each backend serves its own console. Open it at the same origin as
-    // its API and WebSocket, including when switching to another computer.
-    if (target === location.origin) location.reload();
-    else location.assign(target + "/");
+    const response = await fetch("/api/v1/mcd/target", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({target})
+    });
+    const data = await response.json();
+    if (!response.ok) throw Error(data.error === "stop recording before changing target" ?
+      "请先停止并保存当前录制" : data.error || "HTTP " + response.status);
+    targetEditing = false;
+    targetAddress.value = data.target;
+    if (!latestMCD || latestMCD.data.target !== data.target) {
+      acceptMCD(data, JSON.stringify({type:"mcd",data}));
+    }
+    print("< UDP 目标已更新 " + data.target + " · 等待 MCD 回传", "request");
   } catch (err) {
-    backendError.textContent = err.message;
-    backendError.hidden = false;
+    targetError.textContent = err.message;
+    targetError.hidden = false;
+    print("MCD 目标：" + err.message, "error");
+  } finally {
+    targetPending = false;
+    targetAddress.disabled = false;
+    syncMCDTarget(latestMCD?.data);
   }
 };
-
 
 // Tokenize the wire text directly so copying preserves escapes and large integers.
 function highlight(row, line) {
@@ -162,7 +183,8 @@ function controls() {
   $("start").disabled = pending || !online || playing;
   $("stop").disabled = pending || !online || !playing;
   $("connection").classList.toggle("online", online);
-  $("connection").textContent = online ? "已连接" : "连接中断，正在重试";
+  $("connection").textContent = online ? "WS 已连接" : "WS 连接中断，正在重试";
+  syncMCDTarget(latestMCD?.data);
 }
 
 async function request(path, method = "GET") {
@@ -525,6 +547,7 @@ function renderMCD(now) {
   if (!latestMCD) return;
   lastMCDRender = now;
   const {data, raw} = latestMCD;
+  syncMCDTarget(data);
   const source = $("signal-source");
   if (source.hidden) {
     source.hidden = false;
@@ -771,6 +794,7 @@ const results = $("results");
 const reference = [
   ["GET","health","服务和存储健康检查"],
   ["GET","mcd","NX MCD UDP / 仿真回传、连接状态、收发报文"],
+  ["POST","mcd/target","切换 MCD UDP 对端目标 · target"],
   ["GET","mcd/signals","MCD 字段表、信号、NX 对象、单位和字节偏移"],
   ["GET","mcd/recordings","MCD 录制记录及回放状态"],
   ["POST","mcd/recordings","开始录制实时 UDP 数据"],
