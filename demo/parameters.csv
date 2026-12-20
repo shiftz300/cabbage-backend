@@ -1,17 +1,4 @@
 component,parameter,value,unit,origin,source
-cut,roller_diameter,35,mm,design,原机说明书 §3.1.2 与 QG-23
-cut,belt_speed,70,mm/s,design_target,原机说明书 §3.1.2
-cut,drive_speed,42,rev/min,design_selection,原机说明书 §3.1.2
-cut,belt_speed,77,mm/s,design_estimate,原机说明书 §3.1.2 约值
-cut,roller_radius_nominal,18,mm,model_code,mcd/BeltLoop.cs Start 乘 scale 前
-cut,roller_spacing_nominal,258.75,mm,model_code,mcd/BeltLoop.cs Start 比例分母
-cut,cleat_count,11,count,model_code,mcd/BeltLoop.cs ribs
-cut,drive_speed,-51.5,rev/min,video_setting,录屏09 sprocket_motor_SpeedControl(1)
-cut,belt_speed,97.075,mm/s,video_setting,录屏10 belt_TransportSurface(04)
-cut,entry_range,90,mm,video_setting,录屏11 infeed_entry_DistanceSensor(1) -Y
-cut,side_range,248,mm,video_setting,录屏12 infeed_side_DistanceSensor(1) +Z
-cut,feed_motor_rpm,150,rev/min,prt_text,总装表达式文本 待 NX 核对
-cut,belt_ccr,600,tick,cubemx,boards/cut/cut.ioc TIM3_CH1
 cut,belt_ccr,999,tick,firmware,boards/cut/Core/Src/main.c MX_TIM3_Init
 cut,blade_ccr,800,tick,firmware,boards/cut/Core/Src/main.c CUTTER_PWM
 cut,start_delay,2000,ms,firmware,boards/cut/Core/Src/main.c DELAY_TIME_MS
@@ -19,4 +6,4 @@ cut,stop_delay,1500,ms,firmware,boards/cut/Core/Src/main.c CUTTING
 leaf,push_forward,650,ms,firmware,boards/leaf/Core/Src/main.c PUSH_FWD_DELAY
 leaf,push_reverse,650,ms,firmware,boards/leaf/Core/Src/main.c PUSH_REV_DELAY
 pack,trigger_count,8,pulse,firmware,boards/pack/Core/Src/main.c LEAF_COUNT_THRESHOLD
-pack,sequence_delay_sum,30200,ms,firmware_derived,boards/pack/Core/Src/main.c g_trigger_flag
+leaf,belt_ccr,900,tick,firmware,boards/leaf/Core/Src/main.c CONVEYOR_PWM

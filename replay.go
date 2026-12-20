@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"math"
 	"sync"
@@ -102,6 +103,12 @@ func (p *Player) start(events []Event, speed float64) (Snapshot, error) {
 	if len(events) == 0 || !(speed > 0) || math.IsInf(speed, 0) ||
 		float64(events[len(events)-1].TimeMS)*float64(time.Millisecond)/speed >= math.MaxInt64 {
 		return Snapshot{}, errDuration
+	}
+	// A legacy recording remains queryable, but cannot expand the hardware snapshot.
+	for _, e := range events {
+		if _, ok := p.defaults[e.Signal]; len(p.defaults) != 0 && !ok {
+			return Snapshot{}, fmt.Errorf("signal outside hardware dictionary: %s", e.Signal)
+		}
 	}
 	p.active = make(chan struct{})
 	p.current = p.fresh(events[0].Run, "playing")

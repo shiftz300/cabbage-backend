@@ -53,7 +53,7 @@ func TestHTTPAndLive(t *testing.T) {
 	request("GET", "/health", "", 200, nil)
 	var params struct{ Items []Parameter }
 	request("GET", "/parameters?component=leaf", "", 200, &params)
-	if len(params.Items) != 2 {
+	if len(params.Items) != 3 {
 		t.Fatal(params)
 	}
 	request("GET", "/parameters?component=absent", "", 200, &params)

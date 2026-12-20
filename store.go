@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	_ "embed"
 	"encoding/json"
@@ -69,6 +70,11 @@ func (s *Store) init(ctx context.Context) error {
 	defer tx.Rollback()
 	if version < 2 {
 		if _, err = tx.ExecContext(ctx, schema); err != nil {
+			return err
+		}
+	}
+	if version > 0 {
+		if err = retireDemo(ctx, tx); err != nil {
 			return err
 		}
 	}
@@ -218,4 +224,40 @@ func (s *Store) events(ctx context.Context, id string) ([]Event, error) {
 		events = append(events, e)
 	}
 	return events, rows.Err()
+}
+
+// Replace only the exact built-in data from afb1064. A different recording
+// under the same key still triggers the normal conflict check and rollback.
+func retireDemo(ctx context.Context, tx *sql.Tx) error {
+	const reference = " WHERE origin IN ('design','design_target','design_estimate','design_selection','model_code','video_setting','prt_text','cubemx','firmware_derived')"
+	const machine = " WHERE run='machine-mock-01' AND source='mock'"
+	for _, old := range []struct{ table, where, columns, order, hash string }{
+		{"events", machine, "payload", "device,seq", "3aa21b229d786fbdc2c15d056d69ead82eeb726c37c51cf6e0acc55d69730cfd"},
+		{"signals", "", "json_array(signal,device,label,unit,kind,availability,description)", "signal", "ea94f56460e124fb66a721eac7627748ef9df64c3a71d287f0dc273e092dc838"},
+		{"parameters", reference, "json_array(component,parameter,value,unit,origin,source)", "parameter,source", "baea122bfeda48211b9097b06cf5f09fe9905db8cb183acf62f4698f6869a636"},
+	} {
+		from := " FROM " + old.table + old.where
+		rows, err := tx.QueryContext(ctx, "SELECT "+old.columns+from+" ORDER BY "+old.order)
+		if err != nil {
+			return err
+		}
+		h := sha256.New()
+		for rows.Next() {
+			var row string
+			if err := rows.Scan(&row); err != nil {
+				rows.Close()
+				return err
+			}
+			fmt.Fprintln(h, row)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if fmt.Sprintf("%x", h.Sum(nil)) == old.hash {
+			if _, err := tx.ExecContext(ctx, "DELETE"+from); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

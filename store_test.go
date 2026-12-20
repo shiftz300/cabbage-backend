@@ -29,24 +29,17 @@ func TestPersistentImport(t *testing.T) {
 	}
 	s = testStore(t, path)
 	all, err := s.parameters(ctx, "")
-	if err != nil || len(all) != 21 {
+	if err != nil || len(all) != 8 {
 		t.Fatalf("params: %d %v", len(all), err)
 	}
 	cut, err := s.parameters(ctx, "cut")
-	if err != nil || len(cut) != 17 {
+	if err != nil || len(cut) != 4 {
 		t.Fatalf("cut: %d %v", len(cut), err)
 	}
-	speeds := map[string]float64{}
-	for _, p := range cut {
-		if p.Component != "cut" || p.Source == "" {
+	for _, p := range all {
+		if p.Origin != "firmware" || p.Source == "" {
 			t.Fatal(p)
 		}
-		if p.Parameter == "belt_speed" && p.Unit == "mm/s" {
-			speeds[p.Origin] = p.Value
-		}
-	}
-	if !reflect.DeepEqual(speeds, map[string]float64{"design_target": 70, "design_estimate": 77, "video_setting": 97.075}) {
-		t.Fatal(speeds)
 	}
 	runs, err := s.runs(ctx)
 	if err != nil || len(runs) != 2 || runs[0] != (Run{"cut-mock-01", 4, 4100}) || runs[1].ID != "machine-mock-01" {
@@ -113,7 +106,7 @@ func TestInvalidInput(t *testing.T) {
 			t.Errorf("accepted %s", input)
 		}
 	}
-	for _, input := range []string{"bad", strings.Replace(string(demoParameters), "35,", "NaN,", 1)} {
+	for _, input := range []string{"bad", strings.Replace(string(demoParameters), "999,", "NaN,", 1)} {
 		if _, err := parseParameters([]byte(input)); err == nil {
 			t.Error("accepted invalid CSV")
 		}
@@ -146,18 +139,18 @@ func TestV1Upgrade(t *testing.T) {
 	if events, err := s.events(t.Context(), "old"); err != nil || len(events) != 1 || events[0].Value != false {
 		t.Fatal(events, err)
 	}
-	if params, err := s.parameters(t.Context(), ""); err != nil || len(params) != 22 {
+	if params, err := s.parameters(t.Context(), ""); err != nil || len(params) != 9 {
 		t.Fatal(len(params), err)
 	}
 }
 
 func TestMachineCoverage(t *testing.T) {
 	defs, err := parseSignals(demoSignals)
-	if err != nil || len(defs) != 102 {
+	if err != nil || len(defs) != 38 {
 		t.Fatal(len(defs), err)
 	}
 	events, err := (JSONLSource{bytes.NewReader(machineEvents)}).ReadBatch(t.Context())
-	if err != nil || len(events) != 545 {
+	if err != nil || len(events) != 115 {
 		t.Fatal(len(events), err)
 	}
 	seen := map[string]bool{}
@@ -168,7 +161,7 @@ func TestMachineCoverage(t *testing.T) {
 		seen[e.Signal] = true
 	}
 	for _, d := range defs {
-		if seen[d.Signal] != (d.Availability != "unavailable") {
+		if !seen[d.Signal] || (d.Availability != "firmware" && d.Availability != "camera") {
 			t.Fatal(d.Signal, d.Availability)
 		}
 		delete(seen, d.Signal)

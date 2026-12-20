@@ -216,7 +216,8 @@ function addReading(group, key, name, unit = "") {
   const value = label(item, "dd", "—", "");
   if (unit) label(value, "small", unit, "");
   const number = value.firstChild;
-  readings.set(key, raw => {
+  if (!readings.has(key)) readings.set(key, []);
+  readings.get(key).push(raw => {
     // Keep zero distinct from missing telemetry. Boolean states use 0 and 1.
     number.nodeValue = raw == null ? "—" : unit === "%"
       ? String(Number((raw * 100).toFixed(3))) : String(Number(raw));
@@ -225,17 +226,18 @@ function addReading(group, key, name, unit = "") {
 }
 
 function setupReadings() {
-  addReading("machine","cut.conveyor.estimated_rpm","切根输送估算转速","rpm");
-  addReading("machine","cut.conveyor.estimated_speed_mm_s","切根输送估算带速","mm/s");
+  addReading("machine","cut.entry_active","入口红外");
+  addReading("machine","cut.ir2_active","第二路红外");
   addReading("machine","cut.conveyor.pwm","切根输送 PWM","%");
   addReading("machine","cut.blade.pwm","刀盘 PWM","%");
   addReading("machine","leaf.conveyor.pwm","去黄叶输送 PWM","%");
   for (let i = 1; i <= 3; i++) {
-    addReading("machine","pack.servo" + i + ".target_deg","舵机 " + i + " 指令角","°");
+    addReading("machine","pack.servo" + i + ".pulse_us","舵机 " + i + " 脉宽","μs");
   }
   addReading("machine","leaf.pusher.direction","推杆方向");
   addReading("machine","pack.lift.direction","升降方向");
-  addReading("machine","pack.pump.enabled","气泵使能");
+  addReading("machine","pack.pump.on_pin","开泵输出");
+  addReading("machine","pack.pump.off_pin","关泵输出");
   addReading("cut","cut.entry_active","入口红外");
   addReading("cut","cut.ir2_active","第二路红外");
   addReading("cut","cut.blade_enable_cmd","刀盘命令");
@@ -248,7 +250,9 @@ function showTime(time) {
 function syncReadings() {
   if ($("signal-source").value !== "replay") return;
   const active = live.run === $("run").value;
-  for (const [key,update] of readings) update(active ? live.signals[key] : null);
+  for (const [key,updates] of readings) {
+    for (const update of updates) update(active ? live.signals[key] : null);
+  }
   const times = active ? Object.values(live.signal_meta).map(m => m.t_ms) : [];
   showTime(times.length ? Math.max(...times) : null);
 }
@@ -270,7 +274,7 @@ $("run").onchange = () => { selectSignalSource("replay"); selectRun(); };
 let dictionary = [];
 let live = {run:"",status:"idle",signals:{},signal_meta:{}};
 const signalRows = new Map();
-const availability = {model:"模型估算",derived:"推算",unavailable:"不可用",firmware:"固件",camera:"视觉",transport:"通信"};
+const availability = {firmware:"STM32",camera:"MaixCAM 本地"};
 const statusLabels = {idle:"等待回放",playing:"回放中",stopped:"已停止",completed:"已完成"};
 const cutSignals = ["cut.entry_active","cut.blade_enable_cmd","cut.ir2_active"];
 
@@ -724,7 +728,7 @@ function acceptLive({type,data}) {
     live.signals[signal] = value;
     live.signal_meta[signal] = {source,device,seq,t_ms};
     if (data.run === $("run").value) {
-      readings.get(signal)?.(value);
+      for (const update of readings.get(signal) ?? []) update(value);
       if ($("signal-source").value === "replay") showTime(t_ms);
       applyValue(signal,value,live.signal_meta[signal],true);
     }

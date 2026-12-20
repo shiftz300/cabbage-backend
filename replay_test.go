@@ -94,3 +94,11 @@ func TestSlowViewer(t *testing.T) {
 		}
 	})
 }
+
+func TestHardwareDictionaryRejectsUnsupportedRun(t *testing.T) {
+	p := newPlayer(Signal{Signal: "cut.conveyor.pwm"})
+	_, err := p.start([]Event{{Run: "legacy", Signal: "cut.conveyor.pwm"}, {Run: "legacy", Signal: "cut.conveyor.actual_rpm"}}, 1)
+	if err == nil || p.state().Status != "idle" || len(p.state().Signals) != 1 {
+		t.Fatal("legacy fields leaked into the hardware snapshot")
+	}
+}
