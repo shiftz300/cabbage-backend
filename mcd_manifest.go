@@ -31,6 +31,7 @@ type mcdManifestChannel struct {
 	Unit       string  `json:"unit"`
 	WireUnit   string  `json:"wire_unit"`
 	Scale      float64 `json:"wire_to_named_unit"`
+	Source     string  `json:"source,omitempty"`
 }
 
 type mcdSignalDefinition struct {
@@ -45,6 +46,7 @@ type mcdSignalDefinition struct {
 	Unit       string  `json:"unit,omitempty"`
 	WireUnit   string  `json:"wire_unit,omitempty"`
 	Scale      float64 `json:"wire_to_named_unit"`
+	Source     string  `json:"source,omitempty"`
 }
 
 func loadMCDManifest(path string) (mcdLayout, string, error) {
@@ -80,10 +82,15 @@ func loadMCDManifest(path string) (mcdLayout, string, error) {
 		layout.Fields = append(layout.Fields, mcdField{Signal: ch.Name, Type: fieldType, Offset: ch.Offset})
 		layout.scales[ch.Name] = ch.Scale
 		label, category, unit := describeMCDChannel(ch)
+		if ch.Source == "digital_input_equivalent" {
+			category = "数字输入对应（仿真）"
+		} else if ch.Source == "mcd_simulation" {
+			category = "MCD 仿真反馈"
+		}
 		layout.definitions = append(layout.definitions, mcdSignalDefinition{
 			Signal: ch.Name, Label: label, Category: category,
 			Object: ch.Object, PropertyID: ch.PropertyID, Type: fieldType,
-			Offset: ch.Offset, Unit: unit, WireUnit: ch.WireUnit, Scale: ch.Scale,
+			Offset: ch.Offset, Unit: unit, WireUnit: ch.WireUnit, Scale: ch.Scale, Source: ch.Source,
 		})
 	}
 	if err := layout.validate(); err != nil {

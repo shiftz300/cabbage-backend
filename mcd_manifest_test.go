@@ -81,3 +81,63 @@ func TestElectricalMCDManifest(t *testing.T) {
 		}
 	}
 }
+
+func TestMonitoringMCDManifest(t *testing.T) {
+	c, err := loadMCDConfig("mcd/udp-nx12-monitoring.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ByteOrder != "big" || c.RX.Bytes != 60 || len(c.RX.Fields) != 16 || c.TX.Bytes != 0 {
+		t.Fatal("unexpected monitoring packet layout")
+	}
+	buf := make([]byte, 60)
+	buf[0], buf[1], buf[2], buf[3] = 1, 0, 0xff, 0xff
+	for offset, raw := range map[int]float32{
+		4: 0.09, 8: 0.248, 12: -0.25, 16: float32(5 * math.Pi),
+		20: float32(-5 * math.Pi), 24: float32(4 * math.Pi), 28: float32(4 * math.Pi),
+		32: float32(math.Pi), 36: float32(-math.Pi), 40: float32(math.Pi / 2), 44: float32(math.Pi / 4),
+		48: -0.3, 52: 0.1, 56: 0.2,
+	} {
+		binary.BigEndian.PutUint32(buf[offset:], math.Float32bits(raw))
+	}
+	values, err := c.RX.decode(buf, binary.BigEndian)
+	if err != nil || len(values) != 16 {
+		t.Fatal("decode", err, len(values))
+	}
+	if values["udp_infeed_entry_distancesensor_1_triggered"] != true ||
+		values["udp_infeed_side_distancesensor_1_triggered"] != false {
+		t.Fatal("incorrect boolean decode", values)
+	}
+	expected := map[string]float64{
+		"udp_infeed_entry_distancesensor_1_distance_mm": 90,
+		"udp_infeed_side_distancesensor_1_distance_mm":  248,
+		"udp_belt_transportsurface_parallel_speed_mm_s": -250,
+		"udp_sprocket_motor_hingejoint_1_speed_deg_s":   900,
+		"udp_blade_joint_speed_deg_s":                   -900,
+		"udp_roller_drive_hingejoint_1_speed_deg_s":     720,
+		"udp_roller_idle_hingejoint_1_speed_deg_s":      720,
+		"udp_sprocket_motor_hingejoint_1_angle_deg":     180,
+		"udp_blade_joint_angle_deg":                     -180,
+		"udp_roller_drive_hingejoint_1_angle_deg":       90,
+		"udp_roller_idle_hingejoint_1_angle_deg":        45,
+		"udp_test_block_com_x_mm":                       -300,
+		"udp_test_block_com_y_mm":                       100,
+		"udp_test_block_com_z_mm":                       200,
+	}
+	for name, want := range expected {
+		got, ok := values[name].(float64)
+		if !ok || math.Abs(got-want) > 0.001 {
+			t.Fatalf("%s: got %v want %v", name, values[name], want)
+		}
+	}
+	defs := c.RX.definitions
+	if defs[0].Source != "digital_input_equivalent" || defs[2].Source != "mcd_simulation" ||
+		defs[0].Category != "数字输入对应（仿真）" || defs[2].Category != "MCD 仿真反馈" {
+		t.Fatal("source classification missing")
+	}
+	for _, n := range []int{2, 59, 1084} {
+		if _, err := c.RX.decode(make([]byte, n), binary.BigEndian); err == nil {
+			t.Fatalf("accepted %d-byte packet", n)
+		}
+	}
+}

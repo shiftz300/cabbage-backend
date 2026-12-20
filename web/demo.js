@@ -377,7 +377,11 @@ const mcdMetrics = [
   ["udp_belt_transportsurface_parallel_speed_mm_s", "输送带速度", "mm/s", 1],
   ["udp_sprocket_motor_hingejoint_1_speed_deg_s", "送料电机转速", "rpm", 1/6],
   ["udp_blade_joint_speed_deg_s", "刀盘转速", "rpm", 1/6],
-  ["udp_roller_drive_hingejoint_1_speed_deg_s", "主动滚筒转速", "rpm", 1/6]
+  ["udp_roller_drive_hingejoint_1_speed_deg_s", "主动滚筒转速", "rpm", 1/6],
+  ["udp_roller_idle_hingejoint_1_speed_deg_s", "从动滚筒转速", "rpm", 1/6],
+  ["udp_test_block_com_x_mm", "物料位置 X", "mm", 1],
+  ["udp_test_block_com_y_mm", "物料位置 Y", "mm", 1],
+  ["udp_test_block_com_z_mm", "物料位置 Z", "mm", 1]
 ];
 const mcdMetricNodes = new Map();
 
@@ -598,8 +602,8 @@ async function requestRecording(path, method = "GET", body) {
 async function loadRecordedDefinitions(id) {
   if (recordedDefinitionID === id) return;
   const defs = await items("mcd/recordings/" + encodeURIComponent(id) + "/signals");
-  const order = {"机构状态":0,"链节转动":1,"挡条位置":2,"链节位置":3};
-  defs.sort((a,b) => (order[a.category] ?? 4) - (order[b.category] ?? 4) || a.offset - b.offset);
+  const order = {"数字输入对应（仿真）":0,"MCD 仿真反馈":1,"机构状态":2,"链节转动":3,"挡条位置":4,"链节位置":5};
+  defs.sort((a,b) => (order[a.category] ?? 6) - (order[b.category] ?? 6) || a.offset - b.offset);
   recordedDefinitionID = id;
   recordedDefinitionList = defs;
   recordedDefinitions = new Map(defs.map(d => [d.signal,d]));
@@ -746,8 +750,8 @@ async function loadReference() {
 async function loadMCDReference() {
   try {
     const defs = await items("mcd/signals");
-    const order = {"机构状态":0,"链节转动":1,"挡条位置":2,"链节位置":3};
-    defs.sort((a,b) => (order[a.category] ?? 4) - (order[b.category] ?? 4) || a.offset - b.offset);
+    const order = {"数字输入对应（仿真）":0,"MCD 仿真反馈":1,"机构状态":2,"链节转动":3,"挡条位置":4,"链节位置":5};
+    defs.sort((a,b) => (order[a.category] ?? 6) - (order[b.category] ?? 6) || a.offset - b.offset);
     mcdDefinitionList = defs;
     mcdDefinitions = new Map(defs.map(def => [def.signal,def]));
     if (latestMCD && $("signal-source").value === "mcd") renderMCDRows(latestMCD.data);

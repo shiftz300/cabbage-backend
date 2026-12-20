@@ -1,0 +1,185 @@
+{
+  "protocol": "NX12 native MCD UDP",
+  "wire_byte_order": "big",
+  "connection": "CabbageTelemetry",
+  "packet_bytes": 60,
+  "update_seconds": 0.05,
+  "channels": [
+    {
+      "name": "udp_infeed_entry_distancesensor_1_triggered",
+      "object": "infeed_entry_DistanceSensor(1)",
+      "property_id": 2000,
+      "type": "bool_bit0",
+      "offset": 0,
+      "unit": null,
+      "wire_unit": null,
+      "wire_to_named_unit": 1,
+      "source": "digital_input_equivalent"
+    },
+    {
+      "name": "udp_infeed_side_distancesensor_1_triggered",
+      "object": "infeed_side_DistanceSensor(1)",
+      "property_id": 2000,
+      "type": "bool_bit0",
+      "offset": 1,
+      "unit": null,
+      "wire_unit": null,
+      "wire_to_named_unit": 1,
+      "source": "digital_input_equivalent"
+    },
+    {
+      "name": "udp_infeed_entry_distancesensor_1_distance_mm",
+      "object": "infeed_entry_DistanceSensor(1)",
+      "property_id": 3000,
+      "type": "float32",
+      "offset": 4,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_infeed_side_distancesensor_1_distance_mm",
+      "object": "infeed_side_DistanceSensor(1)",
+      "property_id": 3000,
+      "type": "float32",
+      "offset": 8,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_belt_transportsurface_parallel_speed_mm_s",
+      "object": "belt_TransportSurface",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 12,
+      "unit": "MilliMeterPerSecond",
+      "wire_unit": "m/s",
+      "wire_to_named_unit": 1000,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_sprocket_motor_hingejoint_1_speed_deg_s",
+      "object": "sprocket_motor_HingeJoint(1)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 16,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_blade_joint_speed_deg_s",
+      "object": "Blade_Joint",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 20,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_roller_drive_hingejoint_1_speed_deg_s",
+      "object": "roller_drive_HingeJoint(1)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 24,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_roller_idle_hingejoint_1_speed_deg_s",
+      "object": "roller_idle_HingeJoint(1)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 28,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_sprocket_motor_hingejoint_1_angle_deg",
+      "object": "sprocket_motor_HingeJoint(1)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 32,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_blade_joint_angle_deg",
+      "object": "Blade_Joint",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 36,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_roller_drive_hingejoint_1_angle_deg",
+      "object": "roller_drive_HingeJoint(1)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 40,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_roller_idle_hingejoint_1_angle_deg",
+      "object": "roller_idle_HingeJoint(1)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 44,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_test_block_com_x_mm",
+      "object": "test_block",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 48,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_test_block_com_y_mm",
+      "object": "test_block",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 52,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000,
+      "source": "mcd_simulation"
+    },
+    {
+      "name": "udp_test_block_com_z_mm",
+      "object": "test_block",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 56,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000,
+      "source": "mcd_simulation"
+    }
+  ]
+}
