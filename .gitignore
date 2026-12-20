@@ -5,3 +5,5 @@
 *.exe
 /cabbage-backend
 /bin/
+
+/mcd/udp.local.json

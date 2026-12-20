@@ -193,3 +193,62 @@ func TestMCDUDPReplayAndFeedback(t *testing.T) {
 	p.stop()
 	receiveOutput(make([]byte, 8))
 }
+
+func TestMCDAutoPeer(t *testing.T) {
+	c, err := loadMCDConfig("mcd/udp.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dictionary, err := parseSignals(demoSignals)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	_, port, _ := net.SplitHostPort(peer.LocalAddr().String())
+	c.Local, c.Remote = "127.0.0.1:0", "auto:"+port
+	a, err := startMCD(t.Context(), c, newPlayer(dictionary...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.close()
+	addr := a.conn.LocalAddr().(*net.UDPAddr)
+	if _, err := peer.WriteToUDP([]byte{1}, addr); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(time.Second); ; {
+		state := a.state()
+		if state.Rejected == 1 {
+			if state.Remote != c.Remote || state.Connected || state.TXPackets != 0 {
+				t.Fatal("malformed packet pinned peer", state)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("malformed packet not rejected", state)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := peer.WriteToUDP(make([]byte, c.RX.Bytes), addr); err != nil {
+		t.Fatal(err)
+	}
+	peer.SetReadDeadline(time.Now().Add(time.Second))
+	buf := make([]byte, 64)
+	n, _, err := peer.ReadFromUDP(buf)
+	if err != nil || n != c.TX.Bytes || !bytes.Equal(buf[:n], make([]byte, c.TX.Bytes)) {
+		t.Fatal("automatic peer response", n, err)
+	}
+	for deadline := time.Now().Add(time.Second); ; {
+		state := a.state()
+		if state.Remote == peer.LocalAddr().String() && state.Connected && state.TXPackets > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("peer not pinned", state)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}

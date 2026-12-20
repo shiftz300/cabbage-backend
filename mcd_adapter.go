@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -96,11 +97,16 @@ func startMCD(ctx context.Context, c mcdConfig, p *Player) (*mcdAdapter, error) 
 	if err != nil {
 		return nil, fmt.Errorf("MCD local: %w", err)
 	}
-	remote, err := net.ResolveUDPAddr("udp4", c.Remote)
+	remoteAddress := c.Remote
+	autoPeer := strings.HasPrefix(remoteAddress, "auto:")
+	if autoPeer {
+		remoteAddress = strings.TrimPrefix(remoteAddress, "auto")
+	}
+	remote, err := net.ResolveUDPAddr("udp4", remoteAddress)
 	if err != nil {
 		return nil, fmt.Errorf("MCD remote: %w", err)
 	}
-	if remote.Port == 0 || remote.IP.IsUnspecified() || remote.IP.IsMulticast() || remote.IP.Equal(net.IPv4bcast) || len(remote.IP) == 0 {
+	if remote.Port == 0 || (!autoPeer && (remote.IP.IsUnspecified() || remote.IP.IsMulticast() || remote.IP.Equal(net.IPv4bcast) || len(remote.IP) == 0)) {
 		return nil, fmt.Errorf("MCD remote must be a unicast IPv4 address and nonzero port")
 	}
 	conn, err := net.ListenUDP("udp4", local)
@@ -108,9 +114,13 @@ func startMCD(ctx context.Context, c mcdConfig, p *Player) (*mcdAdapter, error) 
 		return nil, fmt.Errorf("MCD listen: %w", err)
 	}
 	ctx, cancel := context.WithCancel(ctx)
+	remoteLabel := remote.String()
+	if autoPeer {
+		remoteLabel = c.Remote
+	}
 	a := &mcdAdapter{
 		config: c, conn: conn, remote: remote, order: order, player: p,
-		current: mcdState{Enabled: true, Local: conn.LocalAddr().String(), Remote: remote.String(), Feedback: c.RX.unknown()},
+		current: mcdState{Enabled: true, Local: conn.LocalAddr().String(), Remote: remoteLabel, Feedback: c.RX.unknown()},
 		cancel:  cancel, done: make(chan struct{}),
 	}
 	go a.loop(ctx)
@@ -163,12 +173,16 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 	s := a.state()
 	var lastRX, lastPublish time.Time
 	nextSend := time.Now()
+	remote := a.remote
 
 	// Send a final zero image on orderly shutdown, using a bounded write.
 	defer func() {
+		if len(remote.IP) == 0 {
+			return
+		}
 		clear(tx)
 		a.conn.SetWriteDeadline(time.Now().Add(interval))
-		a.conn.WriteToUDP(tx, a.remote)
+		a.conn.WriteToUDP(tx, remote)
 	}()
 
 	publish := true
@@ -186,12 +200,14 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 			if err := c.TX.encode(tx, a.order, a.player.state()); err != nil {
 				s.TXError = err.Error()
 			}
-			a.conn.SetWriteDeadline(now.Add(interval))
-			if _, err := a.conn.WriteToUDP(tx, a.remote); err != nil {
-				s.TXError = err.Error()
-			} else {
-				s.TXPackets++
-				s.TXHex = hex.EncodeToString(tx)
+			if len(remote.IP) != 0 {
+				a.conn.SetWriteDeadline(now.Add(interval))
+				if _, err := a.conn.WriteToUDP(tx, remote); err != nil {
+					s.TXError = err.Error()
+				} else {
+					s.TXPackets++
+					s.TXHex = hex.EncodeToString(tx)
+				}
 			}
 			publish = publish || oldHex != s.TXHex || oldError != s.TXError
 			nextSend = now.Add(interval)
@@ -225,7 +241,7 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 			}
 			continue
 		}
-		if !peer.IP.Equal(a.remote.IP) || peer.Port != a.remote.Port {
+		if peer.Port != remote.Port || (len(remote.IP) != 0 && !peer.IP.Equal(remote.IP)) {
 			s.Rejected++
 			continue
 		}
@@ -237,6 +253,12 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 			publish = publish || s.RXError != err.Error()
 			s.RXError = err.Error()
 			continue
+		}
+		// Automatic mode pins the first valid peer until the adapter restarts.
+		if len(remote.IP) == 0 {
+			remote = peer
+			s.Remote = peer.String()
+			nextSend = time.Now()
 		}
 		lastRX = time.Now()
 		publish = publish || !s.Connected || s.RXError != "" || !maps.Equal(s.Feedback, values)
