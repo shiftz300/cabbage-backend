@@ -267,6 +267,7 @@ const search = $("search");
 const results = $("results");
 const reference = [
   ["GET","health","服务和存储健康检查"],
+  ["GET","mcd","NX MCD UDP / 仿真回传、连接状态、收发报文"],
   ["GET","runs","实验列表、事件数、时长"],
   ["GET","state","当前快照 · status / signals / signal_meta"],
   ["GET","runs/{id}/events","所选实验原始事件 · seq / t_ms / signal / value"],

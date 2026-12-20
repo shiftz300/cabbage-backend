@@ -97,7 +97,7 @@ WS 文本消息格式为 `{"type":"snapshot","data":快照}` 或 `{"type":"event
 - SQLite 文件启用 WAL，首次启动按 [schema.sql](schema.sql) 建表。v1 库自动升级到 user_version=2，保留 parameters、events，新增 signals 表，按 signal 主键同步字典。升级和内置样例导入处于同一事务。参数按六列去重。事件按 `(run, source, device, seq)` 去重，相同键的内容冲突会回滚该批导入并终止启动。额外文件和内置样例各自成批。
 - JSONL 每行一个 v1 对象，行长应小于 64 KiB。必填字段见样例。run、source 及信号去掉工位前缀后的名称使用 1 到 128 个英文字母、数字、下划线、点或连字符，首字符不能是点。device 取 cut、leaf、pack。signal 必须以对应的工位名和点开头。seq 和 t_ms 为非负整数，value 为布尔值或有限数值。
 - 当前按批导入、按整次实验读入内存，适用于小规模离线演示。为每次独立实验分配新 run。板端重启标识、时钟同步和多来源状态分区尚未实现。
-- [EventSource](ingest.go) 预留采集入口。目前通过 JSONL 导入模拟或已导出的记录，不新增硬件。Unity 可使用 HTTP 与 WebSocket 读取数据。当前没有串口访问、硬件控制或 NX/MCD 连接。
+- [EventSource](ingest.go) 预留采集入口。目前通过 JSONL 导入模拟或已导出的记录，不新增硬件。Unity 可使用 HTTP 与 WebSocket 读取数据。MCD 可通过可选 UDP 适配器双向交换模拟信号，详见 [NX MCD 联调](mcd/README.md)。当前没有串口访问或硬件控制。
 
 ## 验证和构建
 

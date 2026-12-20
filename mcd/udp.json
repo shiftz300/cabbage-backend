@@ -1,0 +1,25 @@
+{
+  "local": "127.0.0.1:50000",
+  "remote": "127.0.0.1:50001",
+  "interval_ms": 20,
+  "timeout_ms": 500,
+  "byte_order": "little",
+  "tx": {
+    "bytes": 8,
+    "fields": [
+      {"signal": "playing",              "type": "BOOL", "offset": 0},
+      {"signal": "cut.blade_enable_cmd", "type": "BOOL", "offset": 1},
+      {"signal": "cut.conveyor.enabled", "type": "BOOL", "offset": 2},
+      {"signal": "cut.conveyor.pwm",     "type": "REAL", "offset": 4}
+    ]
+  },
+  "rx": {
+    "bytes": 8,
+    "fields": [
+      {"signal": "echo",       "type": "BOOL", "offset": 0},
+      {"signal": "entry",      "type": "BOOL", "offset": 1},
+      {"signal": "side",       "type": "BOOL", "offset": 2},
+      {"signal": "roller_rpm", "type": "REAL", "offset": 4}
+    ]
+  }
+}

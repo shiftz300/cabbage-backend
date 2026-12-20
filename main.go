@@ -20,16 +20,17 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "HTTP listen address")
 	path := flag.String("db", "cabbage.db", "SQLite file")
 	events := flag.String("events", "", "additional v1 JSONL file to import at startup")
+	mcdPath := flag.String("mcd", "", "NX MCD UDP adapter configuration (JSON)")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *addr, *path, *events); err != nil {
+	if err := run(ctx, *addr, *path, *events, *mcdPath); err != nil {
 		slog.Error("backend", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, addr, path, events string) error {
+func run(ctx context.Context, addr, path, events, mcdPath string) error {
 	store, err := openStore(ctx, path)
 	if err != nil {
 		return fmt.Errorf("open %s: %w", path, err)
@@ -54,7 +55,6 @@ func run(ctx context.Context, addr, path, events string) error {
 	api := &API{store, newPlayer(dictionary...)}
 	defer api.player.stop()
 	server := http.Server{
-		Handler:           api.routes(),
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
@@ -65,7 +65,22 @@ func run(ctx context.Context, addr, path, events string) error {
 	if err != nil {
 		return err
 	}
-	slog.Info("offline replay", "console", "http://"+listener.Addr().String()+"/", "db", path)
+	defer listener.Close()
+	var adapter *mcdAdapter
+	if mcdPath != "" {
+		config, err := loadMCDConfig(mcdPath)
+		if err != nil {
+			return fmt.Errorf("load MCD config: %w", err)
+		}
+		adapter, err = startMCD(ctx, config, api.player)
+		if err != nil {
+			return err
+		}
+		defer adapter.close()
+		slog.Info("MCD UDP", "local", adapter.state().Local, "remote", adapter.state().Remote)
+	}
+	server.Handler = api.routesWithMCD(adapter)
+	slog.Info("backend", "console", "http://"+listener.Addr().String()+"/", "db", path)
 	outputCtx, cancelOutput := context.WithCancel(ctx)
 	defer cancelOutput()
 	messages, unsubscribe := api.player.subscribe()

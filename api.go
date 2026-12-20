@@ -23,6 +23,10 @@ type API struct {
 }
 
 func (a *API) routes() http.Handler {
+	return a.routesWithMCD(nil)
+}
+
+func (a *API) routesWithMCD(adapter *mcdAdapter) http.Handler {
 	mux := http.NewServeMux()
 	files := http.FileServerFS(demoPage)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -34,6 +38,9 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /web/demo.css", files)
 	mux.Handle("GET /web/demo.js", files)
 	mux.HandleFunc("GET /api/v1/health", a.health)
+	mux.HandleFunc("GET /api/v1/mcd", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, 200, adapter.state())
+	})
 	mux.HandleFunc("GET /api/v1/signals", func(w http.ResponseWriter, r *http.Request) {
 		items, err := a.store.signals(r.Context())
 		if err != nil {

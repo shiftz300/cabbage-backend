@@ -1,0 +1,249 @@
+package main
+
+import (
+	"context"
+	"encoding/binary"
+	"encoding/hex"
+	"fmt"
+	"maps"
+	"net"
+	"os"
+	"sync"
+	"time"
+)
+
+type mcdConfig struct {
+	Local      string    `json:"local"`
+	Remote     string    `json:"remote"`
+	IntervalMS int       `json:"interval_ms"`
+	TimeoutMS  int       `json:"timeout_ms"`
+	ByteOrder  string    `json:"byte_order"`
+	TX         mcdLayout `json:"tx"`
+	RX         mcdLayout `json:"rx"`
+}
+
+func loadMCDConfig(path string) (mcdConfig, error) {
+	var c mcdConfig
+	f, err := os.Open(path)
+	if err != nil {
+		return c, err
+	}
+	defer f.Close()
+	err = decodeJSON(f, &c)
+	return c, err
+}
+
+type mcdState struct {
+	Enabled   bool           `json:"enabled"`
+	Connected bool           `json:"connected"`
+	Local     string         `json:"local,omitempty"`
+	Remote    string         `json:"remote,omitempty"`
+	TXPackets uint64         `json:"tx_packets"`
+	RXPackets uint64         `json:"rx_packets"`
+	Rejected  uint64         `json:"rejected_packets"`
+	LastRX    string         `json:"last_rx,omitempty"`
+	TXHex     string         `json:"tx_hex,omitempty"`
+	RXHex     string         `json:"rx_hex,omitempty"`
+	TXError   string         `json:"tx_error,omitempty"`
+	RXError   string         `json:"rx_error,omitempty"`
+	Feedback  map[string]any `json:"feedback"`
+}
+
+type mcdAdapter struct {
+	config mcdConfig
+	conn   *net.UDPConn
+	remote *net.UDPAddr
+	order  binary.ByteOrder
+	player *Player
+
+	mu      sync.RWMutex
+	current mcdState
+	cancel  context.CancelFunc
+	done    chan struct{}
+}
+
+func startMCD(ctx context.Context, c mcdConfig, p *Player) (*mcdAdapter, error) {
+	if c.IntervalMS < 1 || c.IntervalMS > 1000 || c.TimeoutMS < c.IntervalMS || c.TimeoutMS > 60000 {
+		return nil, fmt.Errorf("invalid MCD interval_ms or timeout_ms")
+	}
+	var order binary.ByteOrder
+	switch c.ByteOrder {
+	case "little":
+		order = binary.LittleEndian
+	case "big":
+		order = binary.BigEndian
+	default:
+		return nil, fmt.Errorf("invalid MCD byte_order")
+	}
+	if err := c.TX.validate(); err != nil {
+		return nil, fmt.Errorf("MCD tx layout: %w", err)
+	}
+	if err := c.RX.validate(); err != nil {
+		return nil, fmt.Errorf("MCD rx layout: %w", err)
+	}
+	for _, f := range c.TX.Fields {
+		if f.Signal == "playing" {
+			if f.Type != "BOOL" {
+				return nil, fmt.Errorf("playing must be BOOL")
+			}
+			continue
+		}
+		if _, ok := p.defaults[f.Signal]; !ok {
+			return nil, fmt.Errorf("MCD tx: signal %q missing from dictionary", f.Signal)
+		}
+	}
+	local, err := net.ResolveUDPAddr("udp4", c.Local)
+	if err != nil {
+		return nil, fmt.Errorf("MCD local: %w", err)
+	}
+	remote, err := net.ResolveUDPAddr("udp4", c.Remote)
+	if err != nil {
+		return nil, fmt.Errorf("MCD remote: %w", err)
+	}
+	if remote.Port == 0 || remote.IP.IsUnspecified() || remote.IP.IsMulticast() || remote.IP.Equal(net.IPv4bcast) || len(remote.IP) == 0 {
+		return nil, fmt.Errorf("MCD remote must be a unicast IPv4 address and nonzero port")
+	}
+	conn, err := net.ListenUDP("udp4", local)
+	if err != nil {
+		return nil, fmt.Errorf("MCD listen: %w", err)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	a := &mcdAdapter{
+		config: c, conn: conn, remote: remote, order: order, player: p,
+		current: mcdState{Enabled: true, Local: conn.LocalAddr().String(), Remote: remote.String(), Feedback: c.RX.unknown()},
+		cancel:  cancel, done: make(chan struct{}),
+	}
+	go a.loop(ctx)
+	return a, nil
+}
+
+func (l mcdLayout) unknown() map[string]any {
+	values := make(map[string]any, len(l.Fields))
+	for _, f := range l.Fields {
+		values[f.Signal] = nil
+	}
+	return values
+}
+
+func (a *mcdAdapter) state() mcdState {
+	if a == nil {
+		return mcdState{Feedback: map[string]any{}}
+	}
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.current
+}
+
+// Feedback maps are immutable once published. Diagnostics remain available
+// through HTTP even when the peer is silent or sends malformed packets.
+func (a *mcdAdapter) update(s mcdState, publish bool) {
+	a.mu.Lock()
+	a.current = s
+	a.mu.Unlock()
+	if publish {
+		a.player.mu.Lock()
+		a.player.publishLocked(Message{"mcd", s})
+		a.player.mu.Unlock()
+	}
+}
+
+func (a *mcdAdapter) close() {
+	a.cancel()
+	<-a.done
+}
+
+func (a *mcdAdapter) loop(ctx context.Context) {
+	defer close(a.done)
+	defer a.conn.Close()
+	c := a.config
+	interval := time.Duration(c.IntervalMS) * time.Millisecond
+	timeout := time.Duration(c.TimeoutMS) * time.Millisecond
+	tx := make([]byte, c.TX.Bytes)
+	rx := make([]byte, 65536)
+	s := a.state()
+	var lastRX, lastPublish time.Time
+	nextSend := time.Now()
+
+	// Send a final zero image on orderly shutdown, using a bounded write.
+	defer func() {
+		clear(tx)
+		a.conn.SetWriteDeadline(time.Now().Add(interval))
+		a.conn.WriteToUDP(tx, a.remote)
+	}()
+
+	publish := true
+	for ctx.Err() == nil {
+		now := time.Now()
+		if s.Connected && now.Sub(lastRX) >= timeout {
+			s.Connected = false
+			s.Feedback = c.RX.unknown()
+			s.RXError = "receive timeout"
+			publish = true
+		}
+		if !now.Before(nextSend) {
+			oldHex, oldError := s.TXHex, s.TXError
+			s.TXError = ""
+			if err := c.TX.encode(tx, a.order, a.player.state()); err != nil {
+				s.TXError = err.Error()
+			}
+			a.conn.SetWriteDeadline(now.Add(interval))
+			if _, err := a.conn.WriteToUDP(tx, a.remote); err != nil {
+				s.TXError = err.Error()
+			} else {
+				s.TXPackets++
+				s.TXHex = hex.EncodeToString(tx)
+			}
+			publish = publish || oldHex != s.TXHex || oldError != s.TXError
+			nextSend = now.Add(interval)
+		}
+
+		// Publish changes promptly and a diagnostic heartbeat once per second.
+		if publish || now.Sub(lastPublish) >= time.Second {
+			a.update(s, true)
+			lastPublish = now
+			publish = false
+		} else {
+			a.update(s, false)
+		}
+
+		deadline := nextSend
+		if s.Connected && lastRX.Add(timeout).Before(deadline) {
+			deadline = lastRX.Add(timeout)
+		}
+		a.conn.SetReadDeadline(deadline)
+		n, peer, err := a.conn.ReadFromUDP(rx)
+		if err != nil {
+			if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
+				continue
+			}
+			s.RXError = err.Error()
+			a.update(s, true)
+			// An unexpected socket error must not create a busy loop.
+			select {
+			case <-ctx.Done():
+			case <-time.After(interval):
+			}
+			continue
+		}
+		if !peer.IP.Equal(a.remote.IP) || peer.Port != a.remote.Port {
+			s.Rejected++
+			continue
+		}
+
+		s.RXHex = hex.EncodeToString(rx[:n])
+		values, err := c.RX.decode(rx[:n], a.order)
+		if err != nil {
+			s.Rejected++
+			publish = publish || s.RXError != err.Error()
+			s.RXError = err.Error()
+			continue
+		}
+		lastRX = time.Now()
+		publish = publish || !s.Connected || s.RXError != "" || !maps.Equal(s.Feedback, values)
+		s.Connected = true
+		s.RXPackets++
+		s.LastRX = lastRX.UTC().Format(time.RFC3339Nano)
+		s.Feedback = values
+		s.RXError = ""
+	}
+}
