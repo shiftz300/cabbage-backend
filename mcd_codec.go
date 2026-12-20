@@ -9,8 +9,10 @@ import (
 
 // Offsets are zero-based within each independent UDP data area.
 type mcdLayout struct {
-	Bytes  int        `json:"bytes"`
-	Fields []mcdField `json:"fields"`
+	Bytes       int        `json:"bytes"`
+	Fields      []mcdField `json:"fields"`
+	scales      map[string]float64
+	definitions []mcdSignalDefinition
 }
 
 type mcdField struct {
@@ -151,7 +153,16 @@ func (l mcdLayout) decode(buf []byte, order binary.ByteOrder) (map[string]any, e
 		case "LREAL", "DREAL":
 			n = math.Float64frombits(order.Uint64(b))
 		}
+		scale, converted := l.scales[f.Signal]
+		if converted {
+			n *= scale
+		}
 		if math.IsNaN(n) || math.IsInf(n, 0) {
+			// NX's exported receiver treats an unavailable numeric sample as null.
+			if converted {
+				values[f.Signal] = nil
+				continue
+			}
 			return nil, fmt.Errorf("non-finite %s", f.Signal)
 		}
 		values[f.Signal] = n

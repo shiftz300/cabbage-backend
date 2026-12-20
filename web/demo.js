@@ -207,6 +207,7 @@ function showTime(time) {
 }
 
 function syncReadings() {
+  if ($("signal-source").value === "mcd") return;
   const active = live.run === $("run").value;
   for (const [key,update] of readings) update(active ? live.signals[key] : null);
   const times = active ? Object.values(live.signal_meta).map(m => m.t_ms) : [];
@@ -215,14 +216,16 @@ function syncReadings() {
 
 function selectRun() {
   const id = $("run").value;
-  $("sample").textContent = id;
-  $("cut").hidden = id !== cutRun;
-  $("machine").hidden = id !== machineRun;
+  if ($("signal-source").value === "replay") {
+    $("sample").textContent = id;
+    $("cut").hidden = id !== cutRun;
+    $("machine").hidden = id !== machineRun;
+  }
   $("history").dataset.path = "runs/" + id + "/events";
   $("history").textContent = "GET /" + $("history").dataset.path;
   renderRows();
 }
-$("run").onchange = selectRun;
+$("run").onchange = () => { selectSignalSource("replay"); selectRun(); };
 
 // Snapshots and events are the only sources of live readings.
 let dictionary = [];
@@ -304,6 +307,48 @@ function renderRows() {
 let latestMCD = null, mcdScheduled = false, lastMCDRender = -Infinity;
 let lastMCDLog = -Infinity, lastMCDStatus = "";
 const mcdRows = new Map();
+let mcdDefinitions = new Map();
+let mcdDefinitionList = [];
+let renderedMCDDefinitions = null;
+const mcdMetrics = [
+  ["udp_infeed_entry_distancesensor_1_triggered", "入口红外", "", 1],
+  ["udp_infeed_entry_distancesensor_1_distance_mm", "入口距离", "mm", 1],
+  ["udp_infeed_side_distancesensor_1_triggered", "侧向红外", "", 1],
+  ["udp_infeed_side_distancesensor_1_distance_mm", "侧向距离", "mm", 1],
+  ["udp_belt_transportsurface_parallel_speed_mm_s", "输送带速度", "mm/s", 1],
+  ["udp_sprocket_motor_hingejoint_1_speed_deg_s", "送料电机转速", "rpm", 1/6],
+  ["udp_blade_joint_speed_deg_s", "刀盘转速", "rpm", 1/6],
+  ["udp_roller_drive_hingejoint_1_speed_deg_s", "主动滚筒转速", "rpm", 1/6]
+];
+const mcdMetricNodes = new Map();
+
+function setupMCDReadings() {
+  for (const [signal, name, unit] of mcdMetrics) {
+    const metric = label($("mcd-readings"), "div", "", "metric");
+    metric.title = signal;
+    label(metric, "dt", name, "");
+    const value = label(metric, "dd", "—", "missing");
+    if (unit) label(value, "small", unit, "");
+    mcdMetricNodes.set(signal, {value, number:value.firstChild});
+  }
+}
+
+function syncMCDReadings(data) {
+  const isMapped = mcdMetrics.some(([signal]) => mcdDefinitions.has(signal) || Object.hasOwn(data?.feedback || {}, signal));
+  $("mcd-readings").hidden = !isMapped;
+  $("sample").textContent = "NX MCD · 实时仿真";
+  $("readings-note").textContent = "仿真反馈 · 转速由角速度换算 · — 未收到数据";
+  $("elapsed").textContent = data?.last_rx ? "最近回传 " + new Date(data.last_rx).toLocaleTimeString() : "等待 MCD";
+  for (const [signal, , , scale] of mcdMetrics) {
+    const raw = data?.feedback?.[signal];
+    const text = raw == null ? "—" : String(Number((Number(raw)*scale).toFixed(3)));
+    const node = mcdMetricNodes.get(signal);
+    if (node.number.nodeValue !== text) {
+      node.number.nodeValue = text;
+      node.value.classList.toggle("missing", raw == null);
+    }
+  }
+}
 
 function valueClass(value) {
   return value === null ? "literal-null" : typeof value === "boolean" ?
@@ -314,7 +359,19 @@ function selectSignalSource(source) {
   $("signal-source").value = source;
   $("replay-table").hidden = source === "mcd";
   $("mcd-table").hidden = source !== "mcd";
-  if (source === "mcd" && latestMCD) renderMCDRows(latestMCD.data);
+  if (source === "mcd") {
+    $("machine").hidden = true;
+    $("cut").hidden = true;
+    if (latestMCD) renderMCDRows(latestMCD.data);
+    syncMCDReadings(latestMCD?.data);
+  } else {
+    $("mcd-readings").hidden = true;
+    $("sample").textContent = $("run").value;
+    $("machine").hidden = $("run").value !== machineRun;
+    $("cut").hidden = $("run").value !== cutRun;
+    $("readings-note").textContent = "mock 模拟回放 · 开关 0 关 1 开 · 方向 −1 反向 0 停止 1 正向 · — 未收到数据";
+    syncRows();
+  }
   updateScope();
 }
 $("signal-source").onchange = () => selectSignalSource($("signal-source").value);
@@ -322,27 +379,46 @@ $("signal-source").onchange = () => selectSignalSource($("signal-source").value)
 function renderMCDRows(data) {
   const values = data.feedback || {};
   const names = Object.keys(values);
-  if (names.length !== mcdRows.size || names.some(name => !mcdRows.has(name))) {
-    const fragment = document.createDocumentFragment();
-    mcdRows.clear();
+  if (renderedMCDDefinitions !== mcdDefinitions ||
+      names.length !== mcdRows.size || names.some(name => !mcdRows.has(name))) {
+    const ordered = mcdDefinitionList.filter(def => Object.hasOwn(values, def.signal));
+    const known = new Set(ordered.map(def => def.signal));
     for (const name of names) {
+      if (!known.has(name)) ordered.push({signal:name, label:name, category:"MCD"});
+    }
+    const fragment = document.createDocumentFragment();
+    let previousCategory = "";
+    mcdRows.clear();
+    for (const def of ordered) {
+      if (def.category !== previousCategory) {
+        const group = label(fragment, "tr", "", "mcd-group");
+        const groupCell = label(group, "th", def.category || "MCD", "");
+        groupCell.colSpan = 3;
+        previousCategory = def.category;
+      }
       const tr = label(fragment, "tr", "", "");
-      label(tr, "td", name, "");
-      const reading = label(tr, "td", "", "");
-      mcdRows.set(name, {tr, reading});
+      tr.title = [def.object, def.signal, def.wire_unit && "报文单位 " + def.wire_unit].filter(Boolean).join(" · ");
+      const field = label(tr, "td", def.label || def.signal, "");
+      if (def.label && def.label !== def.signal) label(field, "small", def.signal, "mcd-field");
+      const cell = label(tr, "td", "", "");
+      const reading = label(cell, "b", "", "reading");
+      if (def.unit) label(cell, "small", def.unit, "mcd-unit");
+      label(tr, "td", def.offset == null ? "—" : String(def.offset), "mcd-offset");
+      mcdRows.set(def.signal, {tr, reading});
     }
     $("mcd-values").replaceChildren(fragment);
+    renderedMCDDefinitions = mcdDefinitions;
   }
   for (const name of names) {
     const row = mcdRows.get(name);
     const value = values[name] ?? null;
     const text = value == null ? "—" : typeof value === "number" ?
-      String(Number(value.toPrecision(8))) : String(value);
+      String(Number(value.toFixed(3))) : value ? "true" : "false";
     const changed = row.text !== undefined && row.text !== text && value !== null;
     if (row.text !== text) {
       row.text = text;
       row.reading.textContent = text;
-      row.reading.className = valueClass(value);
+      row.reading.className = "reading " + valueClass(value);
     }
     if (row.value !== value) {
       row.value = value;
@@ -382,6 +458,7 @@ function renderMCD(now) {
   }
   if (source.value === "mcd") {
     renderMCDRows(data);
+    syncMCDReadings(data);
     updateScope();
   }
   // A compact history sample each second, plus changes in link/error state.
@@ -412,7 +489,7 @@ function acceptLive({type,data}) {
     live.signal_meta[signal] = {source,device,seq,t_ms};
     if (data.run === $("run").value) {
       readings.get(signal)?.(value);
-      showTime(t_ms);
+      if ($("signal-source").value === "replay") showTime(t_ms);
       applyValue(signal,value,live.signal_meta[signal],true);
     }
   }
@@ -434,12 +511,27 @@ async function loadReference() {
   }
 }
 
+async function loadMCDReference() {
+  try {
+    const defs = await items("mcd/signals");
+    const order = {"机构状态":0,"链节转动":1,"挡条位置":2,"链节位置":3};
+    defs.sort((a,b) => (order[a.category] ?? 4) - (order[b.category] ?? 4) || a.offset - b.offset);
+    mcdDefinitionList = defs;
+    mcdDefinitions = new Map(defs.map(def => [def.signal,def]));
+    if (latestMCD && $("signal-source").value === "mcd") renderMCDRows(latestMCD.data);
+    if (document.activeElement === $("search")) searchReference();
+  } catch (err) {
+    print("无法读取 MCD 字段表：" + err.message, "error");
+  }
+}
+
 // Search locally. Selecting a write endpoint displays its contract without changing playback.
 const search = $("search");
 const results = $("results");
 const reference = [
   ["GET","health","服务和存储健康检查"],
   ["GET","mcd","NX MCD UDP / 仿真回传、连接状态、收发报文"],
+  ["GET","mcd/signals","MCD 字段表、信号、NX 对象、单位和字节偏移"],
   ["GET","runs","实验列表、事件数、时长"],
   ["GET","state","当前快照 · status / signals / signal_meta"],
   ["GET","runs/{id}/events","所选实验原始事件 · seq / t_ms / signal / value"],
@@ -452,8 +544,8 @@ const reference = [
 function openReference(item) {
   search.blur();
   if (item.definition) {
-    selectSignalSource("replay");
-    const row = signalRows.get(item.definition.signal);
+    selectSignalSource(item.mcd ? "mcd" : "replay");
+    const row = (item.mcd ? mcdRows : signalRows).get(item.definition.signal);
     if (row) {
       row.tr.scrollIntoView({block:"center"});
       row.tr.animate([{outline:"1px solid #92c6ff"},{outline:"1px solid transparent"}],1300);
@@ -487,6 +579,9 @@ function searchReference() {
   if (words[0]) {
     for (const d of dictionary) {
       entries.push({name:d.signal,detail:d.label + " · " + d.unit,definition:d});
+    }
+    for (const d of mcdDefinitionList) {
+      entries.push({name:d.signal,detail:[d.label,d.unit,d.object].filter(Boolean).join(" · "),definition:d,mcd:true});
     }
   }
   results.replaceChildren();
@@ -538,6 +633,7 @@ function connect() {
   const url = new URL("/api/v1/live", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url);
+  socket.onopen = loadMCDReference;
   socket.onmessage = ({data}) => {
     const msg = JSON.parse(data);
     if (msg.type === "mcd") {
@@ -560,6 +656,7 @@ function connect() {
       row.value = null;
       row.changed = false;
     }
+    if ($("signal-source").value === "mcd") syncMCDReadings(null);
     updateScope();
     controls();
     print("WebSocket 连接中断，重连后可查询历史事件。", "error");
@@ -567,6 +664,7 @@ function connect() {
   };
 }
 setupReadings();
+setupMCDReadings();
 selectRun();
 connect();
 loadReference();

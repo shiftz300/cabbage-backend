@@ -166,3 +166,13 @@ tr:hover td {background:#829cbd18}
 #mcd-table td {overflow:hidden;text-overflow:ellipsis}
 #mcd-table td:first-child {width:48%}
 #mcd-values tr.changed td {background:#203b36}
+
+#mcd-table td:first-child {width:61%;white-space:normal;overflow-wrap:anywhere}
+#mcd-table td:nth-child(2) {width:25%}
+#mcd-table th:last-child, .mcd-offset {width:14%;text-align:right}
+#mcd-table .mcd-field {color:#91a2b5;font-size:10px;overflow-wrap:anywhere}
+#mcd-table .mcd-unit {font-size:10px}
+#mcd-table .mcd-group th {position:static;background:#1d3035;color:#a4dace;text-align:left;padding:4px 6px}
+@media(min-width:850px) and (max-width:1520px){
+  #motors #mcd-readings:not([hidden]) {grid-template-columns:repeat(4,minmax(0,1fr))}
+}

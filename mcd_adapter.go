@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +23,7 @@ type mcdConfig struct {
 	ByteOrder         string    `json:"byte_order"`
 	TX                mcdLayout `json:"tx"`
 	RX                mcdLayout `json:"rx"`
+	RXManifest        string    `json:"rx_manifest,omitempty"`
 }
 
 func loadMCDConfig(path string) (mcdConfig, error) {
@@ -31,8 +33,27 @@ func loadMCDConfig(path string) (mcdConfig, error) {
 		return c, err
 	}
 	defer f.Close()
-	err = decodeJSON(f, &c)
-	return c, err
+	if err := decodeJSON(f, &c); err != nil {
+		return c, err
+	}
+	if c.RXManifest != "" {
+		if c.RX.Bytes != 0 || len(c.RX.Fields) != 0 {
+			return c, fmt.Errorf("specify rx or rx_manifest")
+		}
+		path := c.RXManifest
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(filepath.Dir(f.Name()), path)
+		}
+		layout, order, err := loadMCDManifest(path)
+		if err != nil {
+			return c, fmt.Errorf("MCD manifest: %w", err)
+		}
+		if c.ByteOrder != "" && c.ByteOrder != order {
+			return c, fmt.Errorf("MCD manifest byte order conflicts with config")
+		}
+		c.ByteOrder, c.RX = order, layout
+	}
+	return c, nil
 }
 
 type mcdState struct {

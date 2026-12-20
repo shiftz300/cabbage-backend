@@ -14,7 +14,8 @@
     </div>
     <dl id="machine"></dl>
     <dl id="cut" hidden></dl>
-    <footer>mock 模拟回放 · 开关 0 关 1 开 · 方向 −1 反向 0 停止 1 正向 · — 未收到数据</footer>
+    <dl id="mcd-readings" hidden></dl>
+    <footer id="readings-note">mock 模拟回放 · 开关 0 关 1 开 · 方向 −1 反向 0 停止 1 正向 · — 未收到数据</footer>
   </section>
   <nav>
     <div class="playback">
@@ -57,7 +58,7 @@
           <tbody id="values"></tbody>
         </table>
         <table id="mcd-table" aria-label="MCD 实时反馈" hidden>
-          <thead><tr><th>字段</th><th>当前值</th></tr></thead>
+          <thead><tr><th>信号 / NX 字段</th><th>当前值 / 单位</th><th>偏移</th></tr></thead>
           <tbody id="mcd-values"></tbody>
         </table>
       </div>

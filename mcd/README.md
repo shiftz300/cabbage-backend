@@ -25,6 +25,20 @@ curl -sS http://127.0.0.1:8080/api/v1/mcd
 
 若 Windows IP 尚未知，可将 remote 设置为 `auto:50001`，后端会等待 NX 发来首个合法报文，并将发送端点锁定至本次服务结束。指令发往同一个 IP 的 50001 端口，NX 的实际发送源端口可以不同。以上 IP 仅为示例，以各自网卡地址为准。Mac HTTP 仍监听 127.0.0.1:8080，UDP 使用配置里的独立端口。若系统防火墙拦截 UDP，允许对应的应用与端口。
 
+## 整机正式装配
+
+正式 NX 12 装配 CabbageTelemetry 的字段表保存在 [channels.json](channels.json)，共 271 项，报文 1084 字节，大端序。文件来自 NX 配置工具导出的 mcd_udp_channels.json，保留全部原始信号、对象、属性、偏移和单位换算，局域网地址由本地配置提供。
+
+```sh
+go run . -mcd mcd/udp-nx12.json
+```
+
+正式配置启用只接收模式，自动识别发送端，且不向 NX 发送控制指令。若已知 Windows 实际地址，可将 remote 指定为其实际发送地址。配置中的 rx_manifest 路径相对于配置文件。更新 NX 外部信号配置后应同步替换字段表。
+
+GET /api/v1/mcd/signals 提供字段定义，GET /api/v1/mcd 的 feedback 按原始 NX 信号名返回已经转换至字段单位的值。布尔量取 bit 0，float32 按字段表换算为 mm、mm/s、°、°/s。网页顶部的转速由对应角速度除以 6 换算并保留方向符号。右侧信号明细按机构、链节转动、挡条位置与链节位置分组，显示中文名称、NX 原字段、当前值、单位及字节偏移。
+
+以下章节的 8 字节配置用于最初的独立往返测试。
+
 ## 2. Windows / NX 12
 
 打开总装副本并切换至机电概念设计，在外部信号配置（External Signal Configuration）中创建 UDP 单播连接。

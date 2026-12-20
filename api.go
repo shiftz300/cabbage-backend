@@ -41,6 +41,9 @@ func (a *API) routesWithMCD(adapter *mcdAdapter) http.Handler {
 	mux.HandleFunc("GET /api/v1/mcd", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, adapter.state())
 	})
+	mux.HandleFunc("GET /api/v1/mcd/signals", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, 200, map[string]any{"items": adapter.signals()})
+	})
 	mux.HandleFunc("GET /api/v1/signals", func(w http.ResponseWriter, r *http.Request) {
 		items, err := a.store.signals(r.Context())
 		if err != nil {

@@ -1,0 +1,2719 @@
+{
+  "protocol": "NX12 native MCD UDP",
+  "connection": "CabbageTelemetry",
+  "packet_bytes": 1084,
+  "update_seconds": 0.05,
+  "channels": [
+    {
+      "name": "udp_infeed_entry_distancesensor_1_triggered",
+      "object": "infeed_entry_DistanceSensor(1)",
+      "property_id": 2000,
+      "type": "bool_bit0",
+      "offset": 0,
+      "unit": null,
+      "wire_unit": null,
+      "wire_to_named_unit": 1.0
+    },
+    {
+      "name": "udp_infeed_entry_distancesensor_1_distance_mm",
+      "object": "infeed_entry_DistanceSensor(1)",
+      "property_id": 3000,
+      "type": "float32",
+      "offset": 4,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_infeed_side_distancesensor_1_triggered",
+      "object": "infeed_side_DistanceSensor(1)",
+      "property_id": 2000,
+      "type": "bool_bit0",
+      "offset": 8,
+      "unit": null,
+      "wire_unit": null,
+      "wire_to_named_unit": 1.0
+    },
+    {
+      "name": "udp_infeed_side_distancesensor_1_distance_mm",
+      "object": "infeed_side_DistanceSensor(1)",
+      "property_id": 3000,
+      "type": "float32",
+      "offset": 12,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_transportsurface_parallel_speed_mm_s",
+      "object": "belt_TransportSurface",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 16,
+      "unit": "MilliMeterPerSecond",
+      "wire_unit": "m/s",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_blade_joint_angle_deg",
+      "object": "Blade_Joint",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 20,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_blade_joint_speed_deg_s",
+      "object": "Blade_Joint",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 24,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_01_angle_deg",
+      "object": "chain_HingeJoint(01)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 28,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_01_speed_deg_s",
+      "object": "chain_HingeJoint(01)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 32,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_02_angle_deg",
+      "object": "chain_HingeJoint(02)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 36,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_02_speed_deg_s",
+      "object": "chain_HingeJoint(02)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 40,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_03_angle_deg",
+      "object": "chain_HingeJoint(03)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 44,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_03_speed_deg_s",
+      "object": "chain_HingeJoint(03)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 48,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_04_angle_deg",
+      "object": "chain_HingeJoint(04)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 52,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_04_speed_deg_s",
+      "object": "chain_HingeJoint(04)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 56,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_05_angle_deg",
+      "object": "chain_HingeJoint(05)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 60,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_05_speed_deg_s",
+      "object": "chain_HingeJoint(05)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 64,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_06_angle_deg",
+      "object": "chain_HingeJoint(06)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 68,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_06_speed_deg_s",
+      "object": "chain_HingeJoint(06)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 72,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_07_angle_deg",
+      "object": "chain_HingeJoint(07)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 76,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_07_speed_deg_s",
+      "object": "chain_HingeJoint(07)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 80,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_08_angle_deg",
+      "object": "chain_HingeJoint(08)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 84,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_08_speed_deg_s",
+      "object": "chain_HingeJoint(08)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 88,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_09_angle_deg",
+      "object": "chain_HingeJoint(09)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 92,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_09_speed_deg_s",
+      "object": "chain_HingeJoint(09)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 96,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_10_angle_deg",
+      "object": "chain_HingeJoint(10)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 100,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_10_speed_deg_s",
+      "object": "chain_HingeJoint(10)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 104,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_11_angle_deg",
+      "object": "chain_HingeJoint(11)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 108,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_11_speed_deg_s",
+      "object": "chain_HingeJoint(11)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 112,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_12_angle_deg",
+      "object": "chain_HingeJoint(12)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 116,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_12_speed_deg_s",
+      "object": "chain_HingeJoint(12)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 120,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_13_angle_deg",
+      "object": "chain_HingeJoint(13)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 124,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_13_speed_deg_s",
+      "object": "chain_HingeJoint(13)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 128,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_14_angle_deg",
+      "object": "chain_HingeJoint(14)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 132,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_14_speed_deg_s",
+      "object": "chain_HingeJoint(14)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 136,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_15_angle_deg",
+      "object": "chain_HingeJoint(15)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 140,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_15_speed_deg_s",
+      "object": "chain_HingeJoint(15)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 144,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_16_angle_deg",
+      "object": "chain_HingeJoint(16)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 148,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_16_speed_deg_s",
+      "object": "chain_HingeJoint(16)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 152,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_17_angle_deg",
+      "object": "chain_HingeJoint(17)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 156,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_17_speed_deg_s",
+      "object": "chain_HingeJoint(17)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 160,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_18_angle_deg",
+      "object": "chain_HingeJoint(18)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 164,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_18_speed_deg_s",
+      "object": "chain_HingeJoint(18)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 168,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_19_angle_deg",
+      "object": "chain_HingeJoint(19)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 172,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_19_speed_deg_s",
+      "object": "chain_HingeJoint(19)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 176,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_20_angle_deg",
+      "object": "chain_HingeJoint(20)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 180,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_20_speed_deg_s",
+      "object": "chain_HingeJoint(20)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 184,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_21_angle_deg",
+      "object": "chain_HingeJoint(21)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 188,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_21_speed_deg_s",
+      "object": "chain_HingeJoint(21)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 192,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_22_angle_deg",
+      "object": "chain_HingeJoint(22)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 196,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_22_speed_deg_s",
+      "object": "chain_HingeJoint(22)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 200,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_23_angle_deg",
+      "object": "chain_HingeJoint(23)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 204,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_23_speed_deg_s",
+      "object": "chain_HingeJoint(23)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 208,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_24_angle_deg",
+      "object": "chain_HingeJoint(24)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 212,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_24_speed_deg_s",
+      "object": "chain_HingeJoint(24)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 216,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_25_angle_deg",
+      "object": "chain_HingeJoint(25)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 220,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_25_speed_deg_s",
+      "object": "chain_HingeJoint(25)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 224,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_26_angle_deg",
+      "object": "chain_HingeJoint(26)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 228,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_26_speed_deg_s",
+      "object": "chain_HingeJoint(26)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 232,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_27_angle_deg",
+      "object": "chain_HingeJoint(27)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 236,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_27_speed_deg_s",
+      "object": "chain_HingeJoint(27)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 240,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_28_angle_deg",
+      "object": "chain_HingeJoint(28)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 244,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_28_speed_deg_s",
+      "object": "chain_HingeJoint(28)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 248,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_29_angle_deg",
+      "object": "chain_HingeJoint(29)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 252,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_29_speed_deg_s",
+      "object": "chain_HingeJoint(29)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 256,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_30_angle_deg",
+      "object": "chain_HingeJoint(30)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 260,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_30_speed_deg_s",
+      "object": "chain_HingeJoint(30)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 264,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_31_angle_deg",
+      "object": "chain_HingeJoint(31)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 268,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_31_speed_deg_s",
+      "object": "chain_HingeJoint(31)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 272,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_32_angle_deg",
+      "object": "chain_HingeJoint(32)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 276,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_32_speed_deg_s",
+      "object": "chain_HingeJoint(32)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 280,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_33_angle_deg",
+      "object": "chain_HingeJoint(33)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 284,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_33_speed_deg_s",
+      "object": "chain_HingeJoint(33)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 288,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_34_angle_deg",
+      "object": "chain_HingeJoint(34)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 292,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_34_speed_deg_s",
+      "object": "chain_HingeJoint(34)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 296,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_35_angle_deg",
+      "object": "chain_HingeJoint(35)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 300,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_35_speed_deg_s",
+      "object": "chain_HingeJoint(35)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 304,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_36_angle_deg",
+      "object": "chain_HingeJoint(36)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 308,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_36_speed_deg_s",
+      "object": "chain_HingeJoint(36)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 312,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_37_angle_deg",
+      "object": "chain_HingeJoint(37)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 316,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_37_speed_deg_s",
+      "object": "chain_HingeJoint(37)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 320,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_38_angle_deg",
+      "object": "chain_HingeJoint(38)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 324,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_38_speed_deg_s",
+      "object": "chain_HingeJoint(38)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 328,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_39_angle_deg",
+      "object": "chain_HingeJoint(39)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 332,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_39_speed_deg_s",
+      "object": "chain_HingeJoint(39)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 336,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_40_angle_deg",
+      "object": "chain_HingeJoint(40)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 340,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_40_speed_deg_s",
+      "object": "chain_HingeJoint(40)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 344,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_41_angle_deg",
+      "object": "chain_HingeJoint(41)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 348,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_41_speed_deg_s",
+      "object": "chain_HingeJoint(41)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 352,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_42_angle_deg",
+      "object": "chain_HingeJoint(42)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 356,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_chain_hingejoint_42_speed_deg_s",
+      "object": "chain_HingeJoint(42)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 360,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_roller_drive_hingejoint_1_angle_deg",
+      "object": "roller_drive_HingeJoint(1)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 364,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_roller_drive_hingejoint_1_speed_deg_s",
+      "object": "roller_drive_HingeJoint(1)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 368,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_roller_idle_hingejoint_1_angle_deg",
+      "object": "roller_idle_HingeJoint(1)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 372,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_roller_idle_hingejoint_1_speed_deg_s",
+      "object": "roller_idle_HingeJoint(1)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 376,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_sprocket_motor_hingejoint_1_angle_deg",
+      "object": "sprocket_motor_HingeJoint(1)",
+      "property_id": 5000,
+      "type": "float32",
+      "offset": 380,
+      "unit": "Degrees",
+      "wire_unit": "rad",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_sprocket_motor_hingejoint_1_speed_deg_s",
+      "object": "sprocket_motor_HingeJoint(1)",
+      "property_id": 9000,
+      "type": "float32",
+      "offset": 384,
+      "unit": "DegreesPerSecond",
+      "wire_unit": "rad/s",
+      "wire_to_named_unit": 57.29577951308232
+    },
+    {
+      "name": "udp_blade_rigid_com_x_mm",
+      "object": "Blade_Rigid",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 388,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_blade_rigid_com_y_mm",
+      "object": "Blade_Rigid",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 392,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_blade_rigid_com_z_mm",
+      "object": "Blade_Rigid",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 396,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_01_com_x_mm",
+      "object": "belt_Cleat(01)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 400,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_01_com_y_mm",
+      "object": "belt_Cleat(01)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 404,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_01_com_z_mm",
+      "object": "belt_Cleat(01)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 408,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_02_com_x_mm",
+      "object": "belt_Cleat(02)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 412,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_02_com_y_mm",
+      "object": "belt_Cleat(02)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 416,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_02_com_z_mm",
+      "object": "belt_Cleat(02)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 420,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_03_com_x_mm",
+      "object": "belt_Cleat(03)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 424,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_03_com_y_mm",
+      "object": "belt_Cleat(03)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 428,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_03_com_z_mm",
+      "object": "belt_Cleat(03)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 432,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_04_com_x_mm",
+      "object": "belt_Cleat(04)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 436,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_04_com_y_mm",
+      "object": "belt_Cleat(04)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 440,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_04_com_z_mm",
+      "object": "belt_Cleat(04)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 444,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_05_com_x_mm",
+      "object": "belt_Cleat(05)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 448,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_05_com_y_mm",
+      "object": "belt_Cleat(05)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 452,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_05_com_z_mm",
+      "object": "belt_Cleat(05)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 456,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_06_com_x_mm",
+      "object": "belt_Cleat(06)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 460,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_06_com_y_mm",
+      "object": "belt_Cleat(06)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 464,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_06_com_z_mm",
+      "object": "belt_Cleat(06)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 468,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_07_com_x_mm",
+      "object": "belt_Cleat(07)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 472,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_07_com_y_mm",
+      "object": "belt_Cleat(07)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 476,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_07_com_z_mm",
+      "object": "belt_Cleat(07)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 480,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_08_com_x_mm",
+      "object": "belt_Cleat(08)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 484,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_08_com_y_mm",
+      "object": "belt_Cleat(08)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 488,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_08_com_z_mm",
+      "object": "belt_Cleat(08)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 492,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_09_com_x_mm",
+      "object": "belt_Cleat(09)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 496,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_09_com_y_mm",
+      "object": "belt_Cleat(09)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 500,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_09_com_z_mm",
+      "object": "belt_Cleat(09)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 504,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_10_com_x_mm",
+      "object": "belt_Cleat(10)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 508,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_10_com_y_mm",
+      "object": "belt_Cleat(10)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 512,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_10_com_z_mm",
+      "object": "belt_Cleat(10)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 516,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_11_com_x_mm",
+      "object": "belt_Cleat(11)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 520,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_11_com_y_mm",
+      "object": "belt_Cleat(11)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 524,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_belt_cleat_11_com_z_mm",
+      "object": "belt_Cleat(11)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 528,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_01_com_x_mm",
+      "object": "chain_link(01)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 532,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_01_com_y_mm",
+      "object": "chain_link(01)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 536,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_01_com_z_mm",
+      "object": "chain_link(01)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 540,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_02_com_x_mm",
+      "object": "chain_link(02)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 544,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_02_com_y_mm",
+      "object": "chain_link(02)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 548,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_02_com_z_mm",
+      "object": "chain_link(02)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 552,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_03_com_x_mm",
+      "object": "chain_link(03)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 556,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_03_com_y_mm",
+      "object": "chain_link(03)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 560,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_03_com_z_mm",
+      "object": "chain_link(03)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 564,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_04_com_x_mm",
+      "object": "chain_link(04)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 568,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_04_com_y_mm",
+      "object": "chain_link(04)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 572,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_04_com_z_mm",
+      "object": "chain_link(04)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 576,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_05_com_x_mm",
+      "object": "chain_link(05)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 580,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_05_com_y_mm",
+      "object": "chain_link(05)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 584,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_05_com_z_mm",
+      "object": "chain_link(05)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 588,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_06_com_x_mm",
+      "object": "chain_link(06)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 592,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_06_com_y_mm",
+      "object": "chain_link(06)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 596,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_06_com_z_mm",
+      "object": "chain_link(06)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 600,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_07_com_x_mm",
+      "object": "chain_link(07)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 604,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_07_com_y_mm",
+      "object": "chain_link(07)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 608,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_07_com_z_mm",
+      "object": "chain_link(07)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 612,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_08_com_x_mm",
+      "object": "chain_link(08)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 616,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_08_com_y_mm",
+      "object": "chain_link(08)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 620,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_08_com_z_mm",
+      "object": "chain_link(08)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 624,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_09_com_x_mm",
+      "object": "chain_link(09)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 628,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_09_com_y_mm",
+      "object": "chain_link(09)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 632,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_09_com_z_mm",
+      "object": "chain_link(09)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 636,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_10_com_x_mm",
+      "object": "chain_link(10)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 640,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_10_com_y_mm",
+      "object": "chain_link(10)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 644,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_10_com_z_mm",
+      "object": "chain_link(10)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 648,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_11_com_x_mm",
+      "object": "chain_link(11)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 652,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_11_com_y_mm",
+      "object": "chain_link(11)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 656,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_11_com_z_mm",
+      "object": "chain_link(11)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 660,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_12_com_x_mm",
+      "object": "chain_link(12)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 664,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_12_com_y_mm",
+      "object": "chain_link(12)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 668,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_12_com_z_mm",
+      "object": "chain_link(12)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 672,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_13_com_x_mm",
+      "object": "chain_link(13)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 676,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_13_com_y_mm",
+      "object": "chain_link(13)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 680,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_13_com_z_mm",
+      "object": "chain_link(13)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 684,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_14_com_x_mm",
+      "object": "chain_link(14)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 688,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_14_com_y_mm",
+      "object": "chain_link(14)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 692,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_14_com_z_mm",
+      "object": "chain_link(14)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 696,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_15_com_x_mm",
+      "object": "chain_link(15)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 700,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_15_com_y_mm",
+      "object": "chain_link(15)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 704,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_15_com_z_mm",
+      "object": "chain_link(15)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 708,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_16_com_x_mm",
+      "object": "chain_link(16)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 712,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_16_com_y_mm",
+      "object": "chain_link(16)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 716,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_16_com_z_mm",
+      "object": "chain_link(16)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 720,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_17_com_x_mm",
+      "object": "chain_link(17)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 724,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_17_com_y_mm",
+      "object": "chain_link(17)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 728,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_17_com_z_mm",
+      "object": "chain_link(17)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 732,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_18_com_x_mm",
+      "object": "chain_link(18)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 736,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_18_com_y_mm",
+      "object": "chain_link(18)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 740,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_18_com_z_mm",
+      "object": "chain_link(18)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 744,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_19_com_x_mm",
+      "object": "chain_link(19)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 748,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_19_com_y_mm",
+      "object": "chain_link(19)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 752,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_19_com_z_mm",
+      "object": "chain_link(19)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 756,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_20_com_x_mm",
+      "object": "chain_link(20)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 760,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_20_com_y_mm",
+      "object": "chain_link(20)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 764,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_20_com_z_mm",
+      "object": "chain_link(20)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 768,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_21_com_x_mm",
+      "object": "chain_link(21)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 772,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_21_com_y_mm",
+      "object": "chain_link(21)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 776,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_21_com_z_mm",
+      "object": "chain_link(21)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 780,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_22_com_x_mm",
+      "object": "chain_link(22)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 784,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_22_com_y_mm",
+      "object": "chain_link(22)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 788,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_22_com_z_mm",
+      "object": "chain_link(22)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 792,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_23_com_x_mm",
+      "object": "chain_link(23)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 796,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_23_com_y_mm",
+      "object": "chain_link(23)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 800,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_23_com_z_mm",
+      "object": "chain_link(23)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 804,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_24_com_x_mm",
+      "object": "chain_link(24)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 808,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_24_com_y_mm",
+      "object": "chain_link(24)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 812,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_24_com_z_mm",
+      "object": "chain_link(24)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 816,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_25_com_x_mm",
+      "object": "chain_link(25)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 820,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_25_com_y_mm",
+      "object": "chain_link(25)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 824,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_25_com_z_mm",
+      "object": "chain_link(25)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 828,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_26_com_x_mm",
+      "object": "chain_link(26)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 832,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_26_com_y_mm",
+      "object": "chain_link(26)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 836,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_26_com_z_mm",
+      "object": "chain_link(26)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 840,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_27_com_x_mm",
+      "object": "chain_link(27)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 844,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_27_com_y_mm",
+      "object": "chain_link(27)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 848,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_27_com_z_mm",
+      "object": "chain_link(27)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 852,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_28_com_x_mm",
+      "object": "chain_link(28)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 856,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_28_com_y_mm",
+      "object": "chain_link(28)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 860,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_28_com_z_mm",
+      "object": "chain_link(28)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 864,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_29_com_x_mm",
+      "object": "chain_link(29)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 868,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_29_com_y_mm",
+      "object": "chain_link(29)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 872,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_29_com_z_mm",
+      "object": "chain_link(29)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 876,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_30_com_x_mm",
+      "object": "chain_link(30)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 880,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_30_com_y_mm",
+      "object": "chain_link(30)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 884,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_30_com_z_mm",
+      "object": "chain_link(30)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 888,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_31_com_x_mm",
+      "object": "chain_link(31)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 892,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_31_com_y_mm",
+      "object": "chain_link(31)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 896,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_31_com_z_mm",
+      "object": "chain_link(31)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 900,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_32_com_x_mm",
+      "object": "chain_link(32)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 904,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_32_com_y_mm",
+      "object": "chain_link(32)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 908,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_32_com_z_mm",
+      "object": "chain_link(32)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 912,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_33_com_x_mm",
+      "object": "chain_link(33)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 916,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_33_com_y_mm",
+      "object": "chain_link(33)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 920,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_33_com_z_mm",
+      "object": "chain_link(33)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 924,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_34_com_x_mm",
+      "object": "chain_link(34)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 928,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_34_com_y_mm",
+      "object": "chain_link(34)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 932,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_34_com_z_mm",
+      "object": "chain_link(34)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 936,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_35_com_x_mm",
+      "object": "chain_link(35)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 940,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_35_com_y_mm",
+      "object": "chain_link(35)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 944,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_35_com_z_mm",
+      "object": "chain_link(35)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 948,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_36_com_x_mm",
+      "object": "chain_link(36)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 952,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_36_com_y_mm",
+      "object": "chain_link(36)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 956,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_36_com_z_mm",
+      "object": "chain_link(36)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 960,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_37_com_x_mm",
+      "object": "chain_link(37)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 964,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_37_com_y_mm",
+      "object": "chain_link(37)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 968,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_37_com_z_mm",
+      "object": "chain_link(37)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 972,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_38_com_x_mm",
+      "object": "chain_link(38)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 976,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_38_com_y_mm",
+      "object": "chain_link(38)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 980,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_38_com_z_mm",
+      "object": "chain_link(38)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 984,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_39_com_x_mm",
+      "object": "chain_link(39)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 988,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_39_com_y_mm",
+      "object": "chain_link(39)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 992,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_39_com_z_mm",
+      "object": "chain_link(39)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 996,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_40_com_x_mm",
+      "object": "chain_link(40)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 1000,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_40_com_y_mm",
+      "object": "chain_link(40)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 1004,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_40_com_z_mm",
+      "object": "chain_link(40)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 1008,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_41_com_x_mm",
+      "object": "chain_link(41)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 1012,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_41_com_y_mm",
+      "object": "chain_link(41)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 1016,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_41_com_z_mm",
+      "object": "chain_link(41)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 1020,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_42_com_x_mm",
+      "object": "chain_link(42)",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 1024,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_42_com_y_mm",
+      "object": "chain_link(42)",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 1028,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_chain_link_42_com_z_mm",
+      "object": "chain_link(42)",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 1032,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_roller_drive_com_x_mm",
+      "object": "roller_drive",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 1036,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_roller_drive_com_y_mm",
+      "object": "roller_drive",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 1040,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_roller_drive_com_z_mm",
+      "object": "roller_drive",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 1044,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_roller_idle_com_x_mm",
+      "object": "roller_idle",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 1048,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_roller_idle_com_y_mm",
+      "object": "roller_idle",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 1052,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_roller_idle_com_z_mm",
+      "object": "roller_idle",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 1056,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_sprocket_motor_com_x_mm",
+      "object": "sprocket_motor",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 1060,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_sprocket_motor_com_y_mm",
+      "object": "sprocket_motor",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 1064,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_sprocket_motor_com_z_mm",
+      "object": "sprocket_motor",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 1068,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_test_block_com_x_mm",
+      "object": "test_block",
+      "property_id": 1000,
+      "type": "float32",
+      "offset": 1072,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_test_block_com_y_mm",
+      "object": "test_block",
+      "property_id": 1010,
+      "type": "float32",
+      "offset": 1076,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    },
+    {
+      "name": "udp_test_block_com_z_mm",
+      "object": "test_block",
+      "property_id": 1020,
+      "type": "float32",
+      "offset": 1080,
+      "unit": "MilliMeter",
+      "wire_unit": "m",
+      "wire_to_named_unit": 1000.0
+    }
+  ],
+  "wire_byte_order": "big"
+}
