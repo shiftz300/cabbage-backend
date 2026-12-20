@@ -5,6 +5,45 @@ const machineRun = "machine-mock-01";
 
 let online = false, playing = false, pending = false;
 
+function backendOrigin(input) {
+  const value = input.trim();
+  if (!value) throw Error("请输入 IP 和端口");
+  const explicitScheme = value.includes("://");
+  let url;
+  try {
+    url = new URL(explicitScheme ? value : "http://" + value);
+  } catch {
+    throw Error("地址格式无效，例如 192.168.42.210:8080");
+  }
+  if (!["http:", "https:"].includes(url.protocol) || !url.hostname ||
+      url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw Error("请输入 HTTP(S) 后端地址及端口");
+  }
+  // Bare addresses use the backend's normal HTTP port unless a port was supplied.
+  if (!explicitScheme && !/:\d+\/?$/.test(value)) url.port = "8080";
+  return url.origin;
+}
+
+const backendAddress = $("backend-address");
+const backendError = $("backend-error");
+backendAddress.value = location.host;
+backendAddress.addEventListener("input", () => { backendError.hidden = true; });
+$("backend-connect").onsubmit = event => {
+  event.preventDefault();
+  try {
+    const target = backendOrigin(backendAddress.value);
+    backendError.hidden = true;
+    // Each backend serves its own console. Open it at the same origin as
+    // its API and WebSocket, including when switching to another computer.
+    if (target === location.origin) location.reload();
+    else location.assign(target + "/");
+  } catch (err) {
+    backendError.textContent = err.message;
+    backendError.hidden = false;
+  }
+};
+
+
 // Tokenize the wire text directly so copying preserves escapes and large integers.
 function highlight(row, line) {
   const tokens = /"(?:[^"\\]|\\.)*"(\s*:)?|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/g;
