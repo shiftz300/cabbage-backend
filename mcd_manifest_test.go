@@ -56,3 +56,28 @@ func TestCabbageTelemetryManifest(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestElectricalMCDManifest(t *testing.T) {
+	c, err := loadMCDConfig("mcd/udp-nx12-electrical.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.RX.Bytes != 2 || len(c.RX.Fields) != 2 || c.TX.Bytes != 0 {
+		t.Fatal("unexpected electrical manifest")
+	}
+	for _, test := range []struct {
+		data        []byte
+		entry, side bool
+	}{
+		{[]byte{0, 0}, false, false},
+		{[]byte{1, 0}, true, false},
+		{[]byte{0, 1}, false, true},
+		{[]byte{1, 1}, true, true},
+	} {
+		got, err := c.RX.decode(test.data, binary.BigEndian)
+		if err != nil || got["udp_infeed_entry_distancesensor_1_triggered"] != test.entry ||
+			got["udp_infeed_side_distancesensor_1_triggered"] != test.side {
+			t.Fatalf("frame %x: %v %v", test.data, got, err)
+		}
+	}
+}

@@ -349,13 +349,14 @@ function setupMCDReadings() {
     label(metric, "dt", name, "");
     const value = label(metric, "dd", "—", "missing");
     if (unit) label(value, "small", unit, "");
-    mcdMetricNodes.set(signal, {value, number:value.firstChild});
+    mcdMetricNodes.set(signal, {metric, value, number:value.firstChild});
   }
 }
 
 function syncMCDReadings(data) {
-  const isMapped = mcdMetrics.some(([signal]) => currentMCDDefinitions().has(signal) || Object.hasOwn(data?.feedback || {}, signal));
-  $("mcd-readings").hidden = !isMapped;
+  const definitions = currentMCDDefinitions();
+  const hasSignal = signal => definitions.has(signal) || Object.hasOwn(data?.feedback || {}, signal);
+  $("mcd-readings").hidden = !mcdMetrics.some(([signal]) => hasSignal(signal));
   const recorded = isRecordedSource();
   $("sample").textContent = recorded ? "NX MCD · 录制回放" : "NX MCD · 实时仿真";
   $("readings-note").textContent = "仿真反馈 · 转速由角速度换算 · — 未收到数据";
@@ -365,6 +366,7 @@ function syncMCDReadings(data) {
     const raw = data?.feedback?.[signal];
     const text = raw == null ? "—" : String(Number((Number(raw)*scale).toFixed(3)));
     const node = mcdMetricNodes.get(signal);
+    node.metric.hidden = !hasSignal(signal);
     if (node.number.nodeValue !== text) {
       node.number.nodeValue = text;
       node.value.classList.toggle("missing", raw == null);

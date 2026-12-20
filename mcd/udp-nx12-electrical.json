@@ -1,0 +1,8 @@
+{
+  "local": "0.0.0.0:50000",
+  "remote": "auto:50004",
+  "interval_ms": 20,
+  "publish_interval_ms": 200,
+  "timeout_ms": 500,
+  "rx_manifest": "channels-electrical.json"
+}
