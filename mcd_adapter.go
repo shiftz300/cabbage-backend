@@ -14,13 +14,14 @@ import (
 )
 
 type mcdConfig struct {
-	Local      string    `json:"local"`
-	Remote     string    `json:"remote"`
-	IntervalMS int       `json:"interval_ms"`
-	TimeoutMS  int       `json:"timeout_ms"`
-	ByteOrder  string    `json:"byte_order"`
-	TX         mcdLayout `json:"tx"`
-	RX         mcdLayout `json:"rx"`
+	Local             string    `json:"local"`
+	Remote            string    `json:"remote"`
+	IntervalMS        int       `json:"interval_ms"`
+	PublishIntervalMS int       `json:"publish_interval_ms,omitempty"`
+	TimeoutMS         int       `json:"timeout_ms"`
+	ByteOrder         string    `json:"byte_order"`
+	TX                mcdLayout `json:"tx"`
+	RX                mcdLayout `json:"rx"`
 }
 
 func loadMCDConfig(path string) (mcdConfig, error) {
@@ -35,19 +36,24 @@ func loadMCDConfig(path string) (mcdConfig, error) {
 }
 
 type mcdState struct {
-	Enabled   bool           `json:"enabled"`
-	Connected bool           `json:"connected"`
-	Local     string         `json:"local,omitempty"`
-	Remote    string         `json:"remote,omitempty"`
-	TXPackets uint64         `json:"tx_packets"`
-	RXPackets uint64         `json:"rx_packets"`
-	Rejected  uint64         `json:"rejected_packets"`
-	LastRX    string         `json:"last_rx,omitempty"`
-	TXHex     string         `json:"tx_hex,omitempty"`
-	RXHex     string         `json:"rx_hex,omitempty"`
-	TXError   string         `json:"tx_error,omitempty"`
-	RXError   string         `json:"rx_error,omitempty"`
-	Feedback  map[string]any `json:"feedback"`
+	Enabled      bool           `json:"enabled"`
+	ReceiveOnly  bool           `json:"receive_only"`
+	Connected    bool           `json:"connected"`
+	Local        string         `json:"local,omitempty"`
+	Remote       string         `json:"remote,omitempty"`
+	RXPeer       string         `json:"rx_peer,omitempty"`
+	LastPeer     string         `json:"last_peer,omitempty"`
+	LastBytes    int            `json:"last_bytes"`
+	RejectReason string         `json:"reject_reason,omitempty"`
+	TXPackets    uint64         `json:"tx_packets"`
+	RXPackets    uint64         `json:"rx_packets"`
+	Rejected     uint64         `json:"rejected_packets"`
+	LastRX       string         `json:"last_rx,omitempty"`
+	TXHex        string         `json:"tx_hex,omitempty"`
+	RXHex        string         `json:"rx_hex,omitempty"`
+	TXError      string         `json:"tx_error,omitempty"`
+	RXError      string         `json:"rx_error,omitempty"`
+	Feedback     map[string]any `json:"feedback"`
 }
 
 type mcdAdapter struct {
@@ -76,8 +82,14 @@ func startMCD(ctx context.Context, c mcdConfig, p *Player) (*mcdAdapter, error) 
 	default:
 		return nil, fmt.Errorf("invalid MCD byte_order")
 	}
-	if err := c.TX.validate(); err != nil {
-		return nil, fmt.Errorf("MCD tx layout: %w", err)
+	if c.PublishIntervalMS < 0 || c.PublishIntervalMS > 1000 {
+		return nil, fmt.Errorf("invalid MCD publish_interval_ms")
+	}
+	receiveOnly := c.TX.Bytes == 0 && len(c.TX.Fields) == 0
+	if !receiveOnly {
+		if err := c.TX.validate(); err != nil {
+			return nil, fmt.Errorf("MCD tx layout: %w", err)
+		}
 	}
 	if err := c.RX.validate(); err != nil {
 		return nil, fmt.Errorf("MCD rx layout: %w", err)
@@ -120,7 +132,7 @@ func startMCD(ctx context.Context, c mcdConfig, p *Player) (*mcdAdapter, error) 
 	}
 	a := &mcdAdapter{
 		config: c, conn: conn, remote: remote, order: order, player: p,
-		current: mcdState{Enabled: true, Local: conn.LocalAddr().String(), Remote: remoteLabel, Feedback: c.RX.unknown()},
+		current: mcdState{Enabled: true, ReceiveOnly: receiveOnly, Local: conn.LocalAddr().String(), Remote: remoteLabel, Feedback: c.RX.unknown()},
 		cancel:  cancel, done: make(chan struct{}),
 	}
 	go a.loop(ctx)
@@ -174,10 +186,14 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 	var lastRX, lastPublish time.Time
 	nextSend := time.Now()
 	remote := a.remote
+	var receivePeer *net.UDPAddr
+	if len(remote.IP) != 0 {
+		receivePeer = remote
+	}
 
 	// Send a final zero image on orderly shutdown, using a bounded write.
 	defer func() {
-		if len(remote.IP) == 0 {
+		if len(tx) == 0 || len(remote.IP) == 0 {
 			return
 		}
 		clear(tx)
@@ -200,7 +216,7 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 			if err := c.TX.encode(tx, a.order, a.player.state()); err != nil {
 				s.TXError = err.Error()
 			}
-			if len(remote.IP) != 0 {
+			if len(tx) != 0 && len(remote.IP) != 0 {
 				a.conn.SetWriteDeadline(now.Add(interval))
 				if _, err := a.conn.WriteToUDP(tx, remote); err != nil {
 					s.TXError = err.Error()
@@ -214,7 +230,7 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 		}
 
 		// Publish changes promptly and a diagnostic heartbeat once per second.
-		if publish || now.Sub(lastPublish) >= time.Second {
+		if (publish && now.Sub(lastPublish) >= time.Duration(c.PublishIntervalMS)*time.Millisecond) || now.Sub(lastPublish) >= time.Second {
 			a.update(s, true)
 			lastPublish = now
 			publish = false
@@ -241,8 +257,11 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 			}
 			continue
 		}
-		if peer.Port != remote.Port || (len(remote.IP) != 0 && !peer.IP.Equal(remote.IP)) {
+		s.LastPeer = peer.String()
+		s.LastBytes = n
+		if receivePeer != nil && (peer.Port != receivePeer.Port || !peer.IP.Equal(receivePeer.IP)) {
 			s.Rejected++
+			s.RejectReason = "unexpected sender"
 			continue
 		}
 
@@ -252,14 +271,19 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 			s.Rejected++
 			publish = publish || s.RXError != err.Error()
 			s.RXError = err.Error()
+			s.RejectReason = err.Error()
 			continue
 		}
-		// Automatic mode pins the first valid peer until the adapter restarts.
-		if len(remote.IP) == 0 {
-			remote = peer
-			s.Remote = peer.String()
+		// NX can transmit from a different source port than its receive port.
+		// Learn the sending endpoint and use its IP with the configured
+		// destination port for commands.
+		if receivePeer == nil {
+			receivePeer = peer
+			remote = &net.UDPAddr{IP: peer.IP, Port: remote.Port}
+			s.Remote = remote.String()
 			nextSend = time.Now()
 		}
+		s.RXPeer = receivePeer.String()
 		lastRX = time.Now()
 		publish = publish || !s.Connected || s.RXError != "" || !maps.Equal(s.Feedback, values)
 		s.Connected = true

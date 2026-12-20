@@ -208,6 +208,11 @@ func TestMCDAutoPeer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer peer.Close()
+	sender, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sender.Close()
 	_, port, _ := net.SplitHostPort(peer.LocalAddr().String())
 	c.Local, c.Remote = "127.0.0.1:0", "auto:"+port
 	a, err := startMCD(t.Context(), c, newPlayer(dictionary...))
@@ -216,7 +221,7 @@ func TestMCDAutoPeer(t *testing.T) {
 	}
 	defer a.close()
 	addr := a.conn.LocalAddr().(*net.UDPAddr)
-	if _, err := peer.WriteToUDP([]byte{1}, addr); err != nil {
+	if _, err := sender.WriteToUDP([]byte{1}, addr); err != nil {
 		t.Fatal(err)
 	}
 	for deadline := time.Now().Add(time.Second); ; {
@@ -232,7 +237,7 @@ func TestMCDAutoPeer(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if _, err := peer.WriteToUDP(make([]byte, c.RX.Bytes), addr); err != nil {
+	if _, err := sender.WriteToUDP(make([]byte, c.RX.Bytes), addr); err != nil {
 		t.Fatal(err)
 	}
 	peer.SetReadDeadline(time.Now().Add(time.Second))
@@ -243,12 +248,54 @@ func TestMCDAutoPeer(t *testing.T) {
 	}
 	for deadline := time.Now().Add(time.Second); ; {
 		state := a.state()
-		if state.Remote == peer.LocalAddr().String() && state.Connected && state.TXPackets > 0 {
+		if state.Remote == peer.LocalAddr().String() && state.RXPeer == sender.LocalAddr().String() && state.Connected && state.TXPackets > 0 {
 			break
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("peer not pinned", state)
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestMCDReceiveOnly(t *testing.T) {
+	c, err := loadMCDConfig("mcd/udp.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	c.Local, c.Remote = "127.0.0.1:0", peer.LocalAddr().String()
+	c.TX = mcdLayout{}
+	c.ByteOrder = "big"
+	c.RX = mcdLayout{Bytes: 4, Fields: []mcdField{{Signal: "word_000", Type: "REAL"}}}
+	a, err := startMCD(t.Context(), c, newPlayer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.close()
+	if _, err := peer.WriteToUDP([]byte{0x42, 0x28, 0, 0}, a.conn.LocalAddr().(*net.UDPAddr)); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(time.Second); ; {
+		state := a.state()
+		if state.Connected {
+			if !state.ReceiveOnly || state.Feedback["word_000"] != float64(42) || state.TXPackets != 0 {
+				t.Fatal("invalid receive-only state", state)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("receive-only feedback missing", state)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	peer.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+	buf := make([]byte, 8)
+	if _, _, err := peer.ReadFromUDP(buf); err == nil {
+		t.Fatal("receive-only adapter sent a packet")
 	}
 }
