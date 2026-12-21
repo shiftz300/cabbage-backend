@@ -2,6 +2,21 @@
 
 小白菜工位的本机数据服务。启动后将 [参数表](demo/parameters.csv)、[信号字典](demo/signals.csv)、[切根样例](demo/cut-example.jsonl) 和 [整机样例](demo/machine-example.jsonl) 导入 SQLite，通过 HTTP 查询历史，通过 WebSocket 订阅回放。样例来自固件仓的 `docs/`，编译时嵌入，运行时无需其他仓库或数据库服务。
 
+## 目录结构
+
+```text
+main.go                   启动入口与服务生命周期
+internal/
+  store/                  SQLite、数据模型、JSONL 导入与迁移
+  replay/                 固件事件回放、订阅与 NDJSON 输出
+  mcd/                    NX UDP 连接、编解码、录制及回放
+    testdata/             历史 UDP 配置的兼容性测试数据
+  httpapi/                HTTP、WebSocket 接口与集成测试
+demo/                     内置样例和信号字典
+mcd/                      16 项 MCD 监测配置与联调说明
+web/                      浏览器控制台资源
+```
+
 ## 启动
 
 源码运行需要 Go 1.26 或更新版本，首次获取模块需联网。在后端仓根目录执行
@@ -96,10 +111,10 @@ WS 文本消息格式为 `{"type":"snapshot","data":快照}` 或 `{"type":"event
 
 ## 导入和扩展
 
-- SQLite 文件启用 WAL，首次启动按 [schema.sql](schema.sql) 建表。v1 库自动升级到 user_version=2，保留 parameters、events，新增 signals 表，按 signal 主键同步字典。启动时通过摘要识别旧版内置字典、参考参数和整机样例，匹配时在同一事务内替换为当前数据。其他实验保留。参数按六列去重。事件按 `(run, source, device, seq)` 去重，相同键的内容冲突会回滚该批导入并终止启动。额外文件和内置样例各自成批。
+- SQLite 文件启用 WAL，首次启动按 [schema.sql](internal/store/schema.sql) 建表。v1 库自动升级到 user_version=2，保留 parameters、events，新增 signals 表，按 signal 主键同步字典。启动时通过摘要识别旧版内置字典、参考参数和整机样例，匹配时在同一事务内替换为当前数据。其他实验保留。参数按六列去重。事件按 `(run, source, device, seq)` 去重，相同键的内容冲突会回滚该批导入并终止启动。额外文件和内置样例各自成批。
 - JSONL 每行一个 v1 对象，行长应小于 64 KiB。必填字段见样例。run、source 及信号去掉工位前缀后的名称使用 1 到 128 个英文字母、数字、下划线、点或连字符，首字符不能是点。device 取 cut、leaf、pack。signal 必须以对应的工位名和点开头。seq 和 t_ms 为非负整数，value 为布尔值或有限数值。
 - 当前按批导入、按整次实验读入内存，适用于小规模离线演示。为每次独立实验分配新 run。板端重启标识、时钟同步和多来源状态分区尚未实现。
-- [EventSource](ingest.go) 预留采集入口。目前通过 JSONL 导入模拟或已导出的记录，不新增硬件。Unity 可使用 HTTP 与 WebSocket 读取数据。MCD 可通过可选 UDP 适配器双向交换模拟信号，详见 [NX MCD 联调](mcd/README.md)。当前没有串口访问或硬件控制。
+- [JSONL 导入](internal/store/ingest.go) 支持模拟或已导出的记录。客户端可通过 HTTP 和 WebSocket 读取数据，当前 MCD 实时采集与录制由 [UDP 适配器](mcd/README.md) 提供。
 
 ## 验证和构建
 

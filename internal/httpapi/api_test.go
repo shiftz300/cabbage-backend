@@ -1,4 +1,4 @@
-package main
+package httpapi
 
 import (
 	"context"
@@ -13,17 +13,20 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+
+	"github.com/shiftz300/cabbage-backend/internal/replay"
+	"github.com/shiftz300/cabbage-backend/internal/store"
 )
 
 func TestHTTPAndLive(t *testing.T) {
 	s := testStore(t, ":memory:")
-	defs, err := s.signals(t.Context())
+	defs, err := s.Signals(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	api := &API{s, newPlayer(defs...)}
-	defer api.player.stop()
-	server := httptest.NewServer(api.routes())
+	player := replay.New(defs...)
+	defer player.Stop()
+	server := httptest.NewServer(New(s, player, nil, nil))
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -51,7 +54,7 @@ func TestHTTPAndLive(t *testing.T) {
 		}
 	}
 	request("GET", "/health", "", 200, nil)
-	var params struct{ Items []Parameter }
+	var params struct{ Items []store.Parameter }
 	request("GET", "/parameters?component=leaf", "", 200, &params)
 	if len(params.Items) != 3 {
 		t.Fatal(params)
@@ -60,12 +63,12 @@ func TestHTTPAndLive(t *testing.T) {
 	if params.Items == nil || len(params.Items) != 0 {
 		t.Fatal(params)
 	}
-	var runs struct{ Items []Run }
+	var runs struct{ Items []store.Run }
 	request("GET", "/runs", "", 200, &runs)
 	if len(runs.Items) != 2 || runs.Items[0].ID != "cut-mock-01" || runs.Items[1].ID != "machine-mock-01" {
 		t.Fatal(runs)
 	}
-	var catalog struct{ Items []Signal }
+	var catalog struct{ Items []store.Signal }
 	request("GET", "/signals", "", 200, &catalog)
 	if !reflect.DeepEqual(catalog.Items, defs) || len(defs) < 3 {
 		t.Fatal("invalid dictionary")
@@ -98,9 +101,9 @@ func TestHTTPAndLive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	snapshot := func(status string, n int) Snapshot {
+	snapshot := func(status string, n int) replay.Snapshot {
 		t.Helper()
-		var got Snapshot
+		var got replay.Snapshot
 		receive("snapshot", &got)
 		if got.Status != status || len(got.Signals) != len(defs) || len(got.SignalMeta) != n {
 			t.Fatal(got)
@@ -115,7 +118,7 @@ func TestHTTPAndLive(t *testing.T) {
 	}
 	request("POST", "/replay", slow, 200, nil)
 	snapshot("playing", 0)
-	var first Event
+	var first store.Event
 	receive("event", &first)
 	if first.Source != "mock" || first.Seq != 1 {
 		t.Fatal(first)
@@ -124,7 +127,7 @@ func TestHTTPAndLive(t *testing.T) {
 	request("DELETE", "/replay", "", 200, nil)
 	snapshot("stopped", 1)
 	request("DELETE", "/replay", "", 200, nil)
-	var history struct{ Items []Event }
+	var history struct{ Items []store.Event }
 	request("GET", "/runs/cut-mock-01/events", "", 200, &history)
 	if len(history.Items) != 4 {
 		t.Fatal(history)
@@ -132,14 +135,14 @@ func TestHTTPAndLive(t *testing.T) {
 	request("POST", "/replay", `{"run":"cut-mock-01","speed":100}`, 200, nil)
 	snapshot("playing", 0)
 	for _, e := range history.Items {
-		var got Event
+		var got store.Event
 		receive("event", &got)
 		if got != e {
 			t.Fatalf("got %v, want %v", got, e)
 		}
 	}
 	final := snapshot("completed", 3)
-	var state Snapshot
+	var state replay.Snapshot
 	request("GET", "/state", "", 200, &state)
 	if !reflect.DeepEqual(state, final) {
 		t.Fatal(state, final)
@@ -150,9 +153,9 @@ func TestHTTPAndLive(t *testing.T) {
 	if fresh.Signals["cut.entry_active"] != nil {
 		t.Fatal("carried old value")
 	}
-	expected := map[string]Event{}
+	expected := map[string]store.Event{}
 	for _, e := range history.Items {
-		var got Event
+		var got store.Event
 		receive("event", &got)
 		if got != e || e.Source != "mock" {
 			t.Fatal(got, e)
@@ -161,21 +164,21 @@ func TestHTTPAndLive(t *testing.T) {
 	}
 	machine := snapshot("completed", len(expected))
 	for name, e := range expected {
-		if machine.Signals[name] != e.Value || machine.SignalMeta[name] != (SignalMeta{e.Source, e.Device, e.Seq, e.TimeMS}) {
+		if machine.Signals[name] != e.Value || machine.SignalMeta[name] != (replay.SignalMeta{Source: e.Source, Device: e.Device, Seq: e.Seq, TimeMS: e.TimeMS}) {
 			t.Fatal(name)
 		}
 	}
-	var latest Snapshot
+	var latest replay.Snapshot
 	request("GET", "/state", "", 200, &latest)
 	if !reflect.DeepEqual(latest, machine) {
 		t.Fatal("state mismatch")
 	}
-	s.db.Close()
+	s.Close()
 	request("GET", "/health", "", 503, nil)
 }
 
 func TestEmbeddedConsole(t *testing.T) {
-	handler := (&API{}).routes()
+	handler := New(nil, nil, nil, nil)
 	for _, tc := range []struct{ path, mime, content string }{
 		{"/", "text/html", "cabbage-backend"},
 		{"/web/demo.css", "text/css", ".snapshot"},
@@ -190,12 +193,12 @@ func TestEmbeddedConsole(t *testing.T) {
 }
 
 func TestConsoleStream(t *testing.T) {
-	messages := make(chan Message, 2)
-	messages <- Message{"snapshot", newPlayer().state()}
-	messages <- Message{"event", map[string]any{"value": false}}
+	messages := make(chan replay.Message, 2)
+	messages <- replay.Message{Type: "snapshot", Data: replay.New().State()}
+	messages <- replay.Message{Type: "event", Data: map[string]any{"value": false}}
 	close(messages)
 	var out strings.Builder
-	if err := writeStream(t.Context(), &out, messages); err == nil {
+	if err := replay.WriteStream(t.Context(), &out, messages); err == nil {
 		t.Fatal("missing overflow error")
 	}
 	if out.String() != `{"type":"snapshot","data":{"run":"","status":"idle","signals":{},"signal_meta":{}}}
@@ -203,4 +206,14 @@ func TestConsoleStream(t *testing.T) {
 ` {
 		t.Fatal(out.String())
 	}
+}
+
+func testStore(t *testing.T, path string) *store.Store {
+	t.Helper()
+	s, err := store.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
 }

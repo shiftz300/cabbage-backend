@@ -1,10 +1,13 @@
-package main
+package mcd
 
 import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"math"
+
+	"github.com/shiftz300/cabbage-backend/internal/replay"
+	"github.com/shiftz300/cabbage-backend/internal/store"
 )
 
 // Offsets are zero-based within each independent UDP data area.
@@ -12,7 +15,7 @@ type mcdLayout struct {
 	Bytes       int        `json:"bytes"`
 	Fields      []mcdField `json:"fields"`
 	scales      map[string]float64
-	definitions []mcdSignalDefinition
+	definitions []SignalDefinition
 }
 
 type mcdField struct {
@@ -31,7 +34,7 @@ func (l mcdLayout) validate() error {
 	names := make(map[string]bool)
 	for _, f := range l.Fields {
 		size := sizes[f.Type]
-		if !validID.MatchString(f.Signal) || names[f.Signal] {
+		if !store.ValidID(f.Signal) || names[f.Signal] {
 			return fmt.Errorf("invalid or duplicate signal %q", f.Signal)
 		}
 		names[f.Signal] = true
@@ -54,7 +57,7 @@ func (l mcdLayout) validate() error {
 }
 
 // Only a playing replay drives outputs. An absent command leaves its slot zero.
-func (l mcdLayout) encode(buf []byte, order binary.ByteOrder, s Snapshot) error {
+func (l mcdLayout) encode(buf []byte, order binary.ByteOrder, s replay.Snapshot) error {
 	clear(buf)
 	if s.Status != "playing" {
 		return nil

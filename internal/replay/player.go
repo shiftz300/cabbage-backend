@@ -1,4 +1,4 @@
-package main
+package replay
 
 import (
 	"errors"
@@ -7,6 +7,8 @@ import (
 	"math"
 	"sync"
 	"time"
+
+	"github.com/shiftz300/cabbage-backend/internal/store"
 )
 
 type SignalMeta struct {
@@ -29,7 +31,7 @@ type Message struct {
 }
 
 var (
-	errBusy     = errors.New("replay already active")
+	ErrBusy     = errors.New("replay already active")
 	errDuration = errors.New("invalid speed or replay duration out of range")
 )
 
@@ -43,7 +45,7 @@ type Player struct {
 	listeners map[chan Message]struct{}
 }
 
-func newPlayer(dictionary ...Signal) *Player {
+func New(dictionary ...store.Signal) *Player {
 	p := &Player{defaults: map[string]any{}, listeners: make(map[chan Message]struct{})}
 	for _, d := range dictionary {
 		p.defaults[d.Signal] = nil
@@ -63,13 +65,13 @@ func (p *Player) snapshotLocked() Snapshot {
 	return s
 }
 
-func (p *Player) state() Snapshot {
+func (p *Player) State() Snapshot {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.snapshotLocked()
 }
 
-func (p *Player) subscribe() (<-chan Message, func()) {
+func (p *Player) Subscribe() (<-chan Message, func()) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	ch := make(chan Message, 1024)
@@ -80,6 +82,17 @@ func (p *Player) subscribe() (<-chan Message, func()) {
 		defer p.mu.Unlock()
 		delete(p.listeners, ch)
 	}
+}
+
+func (p *Player) HasSignal(signal string) bool {
+	_, ok := p.defaults[signal]
+	return ok
+}
+
+func (p *Player) Publish(msg Message) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.publishLocked(msg)
 }
 
 func (p *Player) publishLocked(msg Message) {
@@ -94,11 +107,11 @@ func (p *Player) publishLocked(msg Message) {
 	}
 }
 
-func (p *Player) start(events []Event, speed float64) (Snapshot, error) {
+func (p *Player) Start(events []store.Event, speed float64) (Snapshot, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.active != nil {
-		return Snapshot{}, errBusy
+		return Snapshot{}, ErrBusy
 	}
 	if len(events) == 0 || !(speed > 0) || math.IsInf(speed, 0) ||
 		float64(events[len(events)-1].TimeMS)*float64(time.Millisecond)/speed >= math.MaxInt64 {
@@ -118,7 +131,7 @@ func (p *Player) start(events []Event, speed float64) (Snapshot, error) {
 	return s, nil
 }
 
-func (p *Player) stop() Snapshot {
+func (p *Player) Stop() Snapshot {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.active != nil {
@@ -130,7 +143,7 @@ func (p *Player) stop() Snapshot {
 	return p.snapshotLocked()
 }
 
-func (p *Player) play(done <-chan struct{}, events []Event, speed float64, start time.Time) {
+func (p *Player) play(done <-chan struct{}, events []store.Event, speed float64, start time.Time) {
 	for i, e := range events {
 		// Absolute deadlines avoid accumulating scheduler delays.
 		offset := time.Duration(float64(e.TimeMS) * float64(time.Millisecond) / speed)

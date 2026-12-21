@@ -2,11 +2,9 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -14,6 +12,11 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/shiftz300/cabbage-backend/internal/httpapi"
+	"github.com/shiftz300/cabbage-backend/internal/mcd"
+	"github.com/shiftz300/cabbage-backend/internal/replay"
+	"github.com/shiftz300/cabbage-backend/internal/store"
 )
 
 func main() {
@@ -31,34 +34,34 @@ func main() {
 }
 
 func run(ctx context.Context, addr, path, events, mcdPath string) error {
-	store, err := openStore(ctx, path)
+	database, err := store.Open(ctx, path)
 	if err != nil {
 		return fmt.Errorf("open %s: %w", path, err)
 	}
-	defer store.db.Close()
+	defer database.Close()
 	if events != "" {
 		f, err := os.Open(events)
 		if err != nil {
 			return err
 		}
-		err = store.importBatch(ctx, nil, JSONLSource{f})
+		err = database.ImportJSONL(ctx, nil, f)
 		f.Close()
 		if err != nil {
 			return fmt.Errorf("import %s: %w", events, err)
 		}
 	}
 
-	dictionary, err := store.signals(ctx)
+	dictionary, err := database.Signals(ctx)
 	if err != nil {
 		return err
 	}
-	api := &API{store, newPlayer(dictionary...)}
-	defer api.player.stop()
-	recorder, err := newMCDRecordingManager(store.db, api.player)
+	player := replay.New(dictionary...)
+	defer player.Stop()
+	recorder, err := mcd.NewRecordingManager(database.DB(), player)
 	if err != nil {
 		return fmt.Errorf("open MCD recordings: %w", err)
 	}
-	defer recorder.close()
+	defer recorder.Close()
 	server := http.Server{
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 5 * time.Second,
@@ -71,27 +74,27 @@ func run(ctx context.Context, addr, path, events, mcdPath string) error {
 		return err
 	}
 	defer listener.Close()
-	var adapter *mcdAdapter
+	var adapter *mcd.Adapter
 	if mcdPath != "" {
-		config, err := loadMCDConfig(mcdPath)
+		config, err := mcd.LoadConfig(mcdPath)
 		if err != nil {
 			return fmt.Errorf("load MCD config: %w", err)
 		}
-		adapter, err = startMCDWithRecorder(ctx, config, api.player, recorder)
+		adapter, err = mcd.Start(ctx, config, player, recorder)
 		if err != nil {
 			return err
 		}
-		defer adapter.close()
-		slog.Info("MCD UDP", "local", adapter.state().Local, "remote", adapter.state().Remote)
+		defer adapter.Close()
+		slog.Info("MCD UDP", "local", adapter.State().Local, "remote", adapter.State().Remote)
 	}
-	server.Handler = api.routesWithMCDRecorder(adapter, recorder)
+	server.Handler = httpapi.New(database, player, adapter, recorder)
 	slog.Info("backend", "console", "http://"+listener.Addr().String()+"/", "db", path)
 	outputCtx, cancelOutput := context.WithCancel(ctx)
 	defer cancelOutput()
-	messages, unsubscribe := api.player.subscribe()
+	messages, unsubscribe := player.Subscribe()
 	defer unsubscribe()
 	go func() {
-		if err := writeStream(outputCtx, os.Stdout, messages); err != nil {
+		if err := replay.WriteStream(outputCtx, os.Stdout, messages); err != nil {
 			unsubscribe()
 			slog.Warn("stdout stream stopped", "error", err)
 		}
@@ -108,23 +111,5 @@ func run(ctx context.Context, addr, path, events, mcdPath string) error {
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return server.Shutdown(shutdown)
-	}
-}
-
-// Keep stdout machine-readable and independent of the number of WS clients.
-func writeStream(ctx context.Context, w io.Writer, messages <-chan Message) error {
-	enc := json.NewEncoder(w)
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case m, ok := <-messages:
-			if !ok {
-				return errors.New("output fell behind, check event history")
-			}
-			if err := enc.Encode(m); err != nil {
-				return err
-			}
-		}
 	}
 }

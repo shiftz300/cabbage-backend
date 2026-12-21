@@ -1,4 +1,4 @@
-package main
+package mcd
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 	"errors"
 	"sync"
 	"time"
+
+	"github.com/shiftz300/cabbage-backend/internal/replay"
 )
 
 const recordingSchema = `
@@ -24,7 +26,7 @@ CREATE TABLE IF NOT EXISTS mcd_recording_frames (
 );
 `
 
-type mcdRecordingInfo struct {
+type RecordingInfo struct {
 	ID         string `json:"id"`
 	StartedAt  string `json:"started_at"`
 	Source     string `json:"source"`
@@ -35,9 +37,9 @@ type mcdRecordingInfo struct {
 }
 
 type recordedMCDLayout struct {
-	Bytes       int                   `json:"bytes"`
-	ByteOrder   string                `json:"byte_order"`
-	Definitions []mcdSignalDefinition `json:"definitions"`
+	Bytes       int                `json:"bytes"`
+	ByteOrder   string             `json:"byte_order"`
+	Definitions []SignalDefinition `json:"definitions"`
 }
 
 func (m recordedMCDLayout) layout() (mcdLayout, binary.ByteOrder, error) {
@@ -65,14 +67,14 @@ type recordedFrame struct {
 }
 
 type mcdRecordingSession struct {
-	info      mcdRecordingInfo
+	info      RecordingInfo
 	started   time.Time
 	queue     chan recordedFrame
 	done      chan struct{}
 	accepting bool
 }
 
-type mcdReplayProgress struct {
+type ReplayProgress struct {
 	ReplayID   string `json:"replay_id"`
 	ID         string `json:"id"`
 	Status     string `json:"status"`
@@ -83,21 +85,21 @@ type mcdReplayProgress struct {
 	Error      string `json:"error,omitempty"`
 }
 
-type mcdReplayFrame struct {
-	mcdReplayProgress
+type ReplayFrame struct {
+	ReplayProgress
 	Feedback map[string]any `json:"feedback"`
 	RXHex    string         `json:"rx_hex,omitempty"`
 }
 
 type mcdPlaybackSession struct {
-	state  mcdReplayFrame
+	state  ReplayFrame
 	cancel context.CancelFunc
 	done   chan struct{}
 }
 
-type mcdRecordingManager struct {
+type RecordingManager struct {
 	db             *sql.DB
-	player         *Player
+	player         *replay.Player
 	mu             sync.Mutex
 	active         *mcdRecordingSession
 	playback       *mcdPlaybackSession
@@ -105,24 +107,24 @@ type mcdRecordingManager struct {
 }
 
 var (
-	errMCDRecordingBusy = errors.New("MCD recording already active")
-	errMCDNothing       = errors.New("no active MCD recording")
-	errMCDNoFrames      = errors.New("MCD recording has no saved frames")
-	errMCDReplayBusy    = errors.New("MCD replay already active")
+	ErrRecordingBusy = errors.New("MCD recording already active")
+	ErrNothing       = errors.New("no active MCD recording")
+	ErrNoFrames      = errors.New("MCD recording has no saved frames")
+	ErrReplayBusy    = errors.New("MCD replay already active")
 )
 
-func newMCDRecordingManager(db *sql.DB, player *Player) (*mcdRecordingManager, error) {
+func NewRecordingManager(db *sql.DB, player *replay.Player) (*RecordingManager, error) {
 	if _, err := db.Exec(recordingSchema); err != nil {
 		return nil, err
 	}
 	if _, err := db.Exec("UPDATE mcd_recordings SET status='interrupted' WHERE status='recording'"); err != nil {
 		return nil, err
 	}
-	return &mcdRecordingManager{db: db, player: player}, nil
+	return &RecordingManager{db: db, player: player}, nil
 }
 
 // Keep each recording associated with the source endpoint it started with.
-func (r *mcdRecordingManager) beginTargetChange() bool {
+func (r *RecordingManager) BeginTargetChange() bool {
 	if r == nil {
 		return true
 	}
@@ -135,7 +137,7 @@ func (r *mcdRecordingManager) beginTargetChange() bool {
 	return true
 }
 
-func (r *mcdRecordingManager) endTargetChange() {
+func (r *RecordingManager) EndTargetChange() {
 	if r == nil {
 		return
 	}
@@ -144,23 +146,23 @@ func (r *mcdRecordingManager) endTargetChange() {
 	r.mu.Unlock()
 }
 
-func (r *mcdRecordingManager) start(ctx context.Context, adapter *mcdAdapter) (mcdRecordingInfo, error) {
+func (r *RecordingManager) Start(ctx context.Context, adapter *Adapter) (RecordingInfo, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.active != nil || r.targetChanging {
-		return mcdRecordingInfo{}, errMCDRecordingBusy
+		return RecordingInfo{}, ErrRecordingBusy
 	}
 	now := time.Now()
-	source := adapter.state().RXPeer
+	source := adapter.State().RXPeer
 	if source == "" {
-		source = adapter.state().Remote
+		source = adapter.State().Remote
 	}
-	info := mcdRecordingInfo{
+	info := RecordingInfo{
 		ID:        "mcd-" + now.UTC().Format("20060102T150405.000000000Z"),
 		StartedAt: now.UTC().Format(time.RFC3339Nano), Source: source, Status: "recording",
 	}
 	layout, err := json.Marshal(recordedMCDLayout{Bytes: adapter.config.RX.Bytes,
-		ByteOrder: adapter.config.ByteOrder, Definitions: adapter.signals()})
+		ByteOrder: adapter.config.ByteOrder, Definitions: adapter.Signals()})
 	if err != nil {
 		return info, err
 	}
@@ -176,7 +178,7 @@ func (r *mcdRecordingManager) start(ctx context.Context, adapter *mcdAdapter) (m
 
 // Capture every accepted datagram with its original arrival time, independently
 // of the sampled WebSocket display. The receiver never waits for disk I/O.
-func (r *mcdRecordingManager) capture(raw []byte, now time.Time) {
+func (r *RecordingManager) capture(raw []byte, now time.Time) {
 	if r == nil {
 		return
 	}
@@ -198,7 +200,7 @@ func (r *mcdRecordingManager) capture(raw []byte, now time.Time) {
 	}
 }
 
-func (r *mcdRecordingManager) persistFrames(id string, frames []recordedFrame) error {
+func (r *RecordingManager) persistFrames(id string, frames []recordedFrame) error {
 	if len(frames) == 0 {
 		return nil
 	}
@@ -226,7 +228,7 @@ func (r *mcdRecordingManager) persistFrames(id string, frames []recordedFrame) e
 	return tx.Commit()
 }
 
-func (r *mcdRecordingManager) writeRecording(s *mcdRecordingSession) {
+func (r *RecordingManager) writeRecording(s *mcdRecordingSession) {
 	defer close(s.done)
 	batch := make([]recordedFrame, 0, 128)
 	ticker := time.NewTicker(200 * time.Millisecond)
@@ -281,12 +283,12 @@ record:
 	r.mu.Unlock()
 }
 
-func (r *mcdRecordingManager) stop(ctx context.Context) (mcdRecordingInfo, error) {
+func (r *RecordingManager) Stop(ctx context.Context) (RecordingInfo, error) {
 	r.mu.Lock()
 	s := r.active
 	if s == nil {
 		r.mu.Unlock()
-		return mcdRecordingInfo{}, errMCDNothing
+		return RecordingInfo{}, ErrNothing
 	}
 	if s.accepting {
 		s.accepting = false
@@ -298,7 +300,7 @@ func (r *mcdRecordingManager) stop(ctx context.Context) (mcdRecordingInfo, error
 		r.mu.Lock()
 		finalError := s.info.Error
 		r.mu.Unlock()
-		var info mcdRecordingInfo
+		var info RecordingInfo
 		err := r.db.QueryRowContext(ctx, "SELECT id,started_at,source,status,frame_count,duration_ms,error FROM mcd_recordings WHERE id=?", s.info.ID).
 			Scan(&info.ID, &info.StartedAt, &info.Source, &info.Status, &info.FrameCount, &info.DurationMS, &info.Error)
 		if err == nil && info.Status == "recording" && finalError != "" {
@@ -306,25 +308,25 @@ func (r *mcdRecordingManager) stop(ctx context.Context) (mcdRecordingInfo, error
 		}
 		return info, err
 	case <-ctx.Done():
-		return mcdRecordingInfo{}, ctx.Err()
+		return RecordingInfo{}, ctx.Err()
 	}
 }
 
-type mcdRecordingList struct {
-	Items    []mcdRecordingInfo `json:"items"`
-	Active   *mcdRecordingInfo  `json:"active"`
-	Playback *mcdReplayProgress `json:"playback"`
-	Current  *mcdReplayFrame    `json:"current,omitempty"`
+type RecordingList struct {
+	Items    []RecordingInfo `json:"items"`
+	Active   *RecordingInfo  `json:"active"`
+	Playback *ReplayProgress `json:"playback"`
+	Current  *ReplayFrame    `json:"current,omitempty"`
 }
 
-func (r *mcdRecordingManager) list(ctx context.Context, includeCurrent bool) (mcdRecordingList, error) {
-	list := mcdRecordingList{Items: []mcdRecordingInfo{}}
+func (r *RecordingManager) List(ctx context.Context, includeCurrent bool) (RecordingList, error) {
+	list := RecordingList{Items: []RecordingInfo{}}
 	rows, err := r.db.QueryContext(ctx, "SELECT id,started_at,source,status,frame_count,duration_ms,error FROM mcd_recordings ORDER BY started_at DESC")
 	if err != nil {
 		return list, err
 	}
 	for rows.Next() {
-		var info mcdRecordingInfo
+		var info RecordingInfo
 		if err := rows.Scan(&info.ID, &info.StartedAt, &info.Source, &info.Status, &info.FrameCount, &info.DurationMS, &info.Error); err != nil {
 			rows.Close()
 			return list, err
@@ -344,7 +346,7 @@ func (r *mcdRecordingManager) list(ctx context.Context, includeCurrent bool) (mc
 	}
 	if r.playback != nil {
 		current := r.playback.state
-		progress := current.mcdReplayProgress
+		progress := current.ReplayProgress
 		list.Playback = &progress
 		// A reconnect can restore the latest sampled replay even if no new WS
 		// frame arrives. Only include this image while a replay exists.
@@ -355,8 +357,8 @@ func (r *mcdRecordingManager) list(ctx context.Context, includeCurrent bool) (mc
 	return list, nil
 }
 
-func (r *mcdRecordingManager) recording(ctx context.Context, id string) (mcdRecordingInfo, recordedMCDLayout, error) {
-	var info mcdRecordingInfo
+func (r *RecordingManager) recording(ctx context.Context, id string) (RecordingInfo, recordedMCDLayout, error) {
+	var info RecordingInfo
 	var layout recordedMCDLayout
 	var raw string
 	err := r.db.QueryRowContext(ctx, "SELECT id,started_at,source,status,frame_count,duration_ms,error,layout FROM mcd_recordings WHERE id=?", id).
@@ -367,7 +369,12 @@ func (r *mcdRecordingManager) recording(ctx context.Context, id string) (mcdReco
 	return info, layout, err
 }
 
-func (r *mcdRecordingManager) readFrames(ctx context.Context, id string, after int64) ([]recordedFrame, error) {
+func (r *RecordingManager) RecordingSignals(ctx context.Context, id string) ([]SignalDefinition, error) {
+	_, saved, err := r.recording(ctx, id)
+	return saved.Definitions, err
+}
+
+func (r *RecordingManager) readFrames(ctx context.Context, id string, after int64) ([]recordedFrame, error) {
 	rows, err := r.db.QueryContext(ctx, "SELECT seq,t_ms,payload FROM mcd_recording_frames WHERE recording_id=? AND seq>? ORDER BY seq LIMIT 128", id, after)
 	if err != nil {
 		return nil, err
@@ -384,42 +391,40 @@ func (r *mcdRecordingManager) readFrames(ctx context.Context, id string, after i
 	return batch, rows.Err()
 }
 
-func (r *mcdRecordingManager) publishPlayback(s *mcdPlaybackSession, state mcdReplayFrame) {
+func (r *RecordingManager) publishPlayback(s *mcdPlaybackSession, state ReplayFrame) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.playback != s {
 		return
 	}
 	s.state = state
-	r.player.mu.Lock()
-	r.player.publishLocked(Message{"mcd_replay", state})
-	r.player.mu.Unlock()
+	r.player.Publish(replay.Message{Type: "mcd_replay", Data: state})
 }
 
-func (r *mcdRecordingManager) startReplay(ctx context.Context, id string) (mcdReplayFrame, error) {
+func (r *RecordingManager) StartReplay(ctx context.Context, id string) (ReplayFrame, error) {
 	info, saved, err := r.recording(ctx, id)
 	if err != nil {
-		return mcdReplayFrame{}, err
+		return ReplayFrame{}, err
 	}
 	if info.Status == "recording" {
-		return mcdReplayFrame{}, errMCDRecordingBusy
+		return ReplayFrame{}, ErrRecordingBusy
 	}
 	if info.FrameCount == 0 {
-		return mcdReplayFrame{}, errMCDNoFrames
+		return ReplayFrame{}, ErrNoFrames
 	}
 	layout, order, err := saved.layout()
 	if err != nil {
-		return mcdReplayFrame{}, err
+		return ReplayFrame{}, err
 	}
 	r.mu.Lock()
 	if r.playback != nil && r.playback.state.Status == "playing" {
 		r.mu.Unlock()
-		return mcdReplayFrame{}, errMCDReplayBusy
+		return ReplayFrame{}, ErrReplayBusy
 	}
 	playCtx, cancel := context.WithCancel(context.Background())
-	state := mcdReplayFrame{
-		mcdReplayProgress: mcdReplayProgress{ReplayID: time.Now().UTC().Format("20060102T150405.000000000Z"), ID: id, Status: "playing", DurationMS: info.DurationMS, FrameCount: info.FrameCount},
-		Feedback:          layout.unknown(),
+	state := ReplayFrame{
+		ReplayProgress: ReplayProgress{ReplayID: time.Now().UTC().Format("20060102T150405.000000000Z"), ID: id, Status: "playing", DurationMS: info.DurationMS, FrameCount: info.FrameCount},
+		Feedback:       layout.unknown(),
 	}
 	s := &mcdPlaybackSession{state: state, cancel: cancel, done: make(chan struct{})}
 	r.playback = s
@@ -429,7 +434,7 @@ func (r *mcdRecordingManager) startReplay(ctx context.Context, id string) (mcdRe
 	return state, nil
 }
 
-func (r *mcdRecordingManager) playRecording(ctx context.Context, s *mcdPlaybackSession, state mcdReplayFrame, layout mcdLayout, order binary.ByteOrder) {
+func (r *RecordingManager) playRecording(ctx context.Context, s *mcdPlaybackSession, state ReplayFrame, layout mcdLayout, order binary.ByteOrder) {
 	defer close(s.done)
 	defer s.cancel()
 	start := time.Now()
@@ -500,7 +505,7 @@ func (r *mcdRecordingManager) playRecording(ctx context.Context, s *mcdPlaybackS
 	finish("completed", nil)
 }
 
-func (r *mcdRecordingManager) stopReplay(ctx context.Context) error {
+func (r *RecordingManager) StopReplay(ctx context.Context) error {
 	r.mu.Lock()
 	s := r.playback
 	if s == nil || s.state.Status != "playing" {
@@ -517,12 +522,12 @@ func (r *mcdRecordingManager) stopReplay(ctx context.Context) error {
 	}
 }
 
-func (r *mcdRecordingManager) close() {
+func (r *RecordingManager) Close() {
 	if r == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_, _ = r.stop(ctx)
-	_ = r.stopReplay(ctx)
+	_, _ = r.Stop(ctx)
+	_ = r.StopReplay(ctx)
 }

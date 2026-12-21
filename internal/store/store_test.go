@@ -1,4 +1,4 @@
-package main
+package store
 
 import (
 	"bytes"
@@ -8,11 +8,13 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/shiftz300/cabbage-backend/demo"
 )
 
 func testStore(t *testing.T, path string) *Store {
 	t.Helper()
-	s, err := openStore(t.Context(), path)
+	s, err := Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,11 +30,11 @@ func TestPersistentImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	s = testStore(t, path)
-	all, err := s.parameters(ctx, "")
+	all, err := s.Parameters(ctx, "")
 	if err != nil || len(all) != 8 {
 		t.Fatalf("params: %d %v", len(all), err)
 	}
-	cut, err := s.parameters(ctx, "cut")
+	cut, err := s.Parameters(ctx, "cut")
 	if err != nil || len(cut) != 4 {
 		t.Fatalf("cut: %d %v", len(cut), err)
 	}
@@ -41,15 +43,15 @@ func TestPersistentImport(t *testing.T) {
 			t.Fatal(p)
 		}
 	}
-	runs, err := s.runs(ctx)
+	runs, err := s.Runs(ctx)
 	if err != nil || len(runs) != 2 || runs[0] != (Run{"cut-mock-01", 4, 4100}) || runs[1].ID != "machine-mock-01" {
 		t.Fatal(runs, err)
 	}
-	got, err := s.events(ctx, runs[0].ID)
+	got, err := s.Events(ctx, runs[0].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := (JSONLSource{bytes.NewReader(demoEvents)}).ReadBatch(ctx)
+	want, err := ReadJSONL(ctx, bytes.NewReader(demo.CutEvents))
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatal(got, err)
 	}
@@ -65,7 +67,7 @@ func TestEventOrderAndRollback(t *testing.T) {
 {"v":1,"run":"r","source":"a","device":"cut","seq":1,"t_ms":5,"signal":"cut.other","value":9007199254740993}
 {"v":1,"run":"r","source":"b","device":"cut","seq":0,"t_ms":0,"signal":"cut.other","value":-0.5}
 `
-	load := func(data string) error { return s.importBatch(ctx, nil, JSONLSource{strings.NewReader(data)}) }
+	load := func(data string) error { return s.ImportJSONL(ctx, nil, strings.NewReader(data)) }
 	if err := load(fixture + fixture); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +75,7 @@ func TestEventOrderAndRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	s = testStore(t, path)
-	rows, err := s.events(ctx, "r")
+	rows, err := s.Events(ctx, "r")
 	if err != nil || len(rows) != 5 {
 		t.Fatal(rows, err)
 	}
@@ -88,13 +90,13 @@ func TestEventOrderAndRollback(t *testing.T) {
 	if err := load(bad); err == nil {
 		t.Fatal("accepted conflicting duplicate")
 	}
-	if rows, err := s.events(ctx, "other"); err != nil || len(rows) != 0 {
+	if rows, err := s.Events(ctx, "other"); err != nil || len(rows) != 0 {
 		t.Fatal("partial import", rows, err)
 	}
 }
 
 func TestInvalidInput(t *testing.T) {
-	line := strings.Split(string(demoEvents), "\n")[0]
+	line := strings.Split(string(demo.CutEvents), "\n")[0]
 	for _, pair := range [][2]string{
 		{`"v":1`, `"v":2`}, {"cut-mock-01", ""}, {`"source":"mock"`, `"source":""`},
 		{`"seq":1,`, ""}, {`"seq":1`, `"seq":-1`}, {`"t_ms":0`, `"t_ms":null`},
@@ -102,11 +104,11 @@ func TestInvalidInput(t *testing.T) {
 		{"true", "null"}, {"true", "1e999"}, {"true", `"on"`}, {"}", "} {}"}, {"}", `,"x":true}`},
 	} {
 		input := strings.Replace(line, pair[0], pair[1], 1)
-		if _, err := (JSONLSource{strings.NewReader(input)}).ReadBatch(t.Context()); err == nil {
+		if _, err := ReadJSONL(t.Context(), strings.NewReader(input)); err == nil {
 			t.Errorf("accepted %s", input)
 		}
 	}
-	for _, input := range []string{"bad", strings.Replace(string(demoParameters), "999,", "NaN,", 1)} {
+	for _, input := range []string{"bad", strings.Replace(string(demo.Parameters), "999,", "NaN,", 1)} {
 		if _, err := parseParameters([]byte(input)); err == nil {
 			t.Error("accepted invalid CSV")
 		}
@@ -131,25 +133,25 @@ func TestV1Upgrade(t *testing.T) {
 	if err := s.db.QueryRow("PRAGMA user_version").Scan(&v); err != nil || v != 2 {
 		t.Fatal(v, err)
 	}
-	defs, err := s.signals(t.Context())
-	want, parseErr := parseSignals(demoSignals)
+	defs, err := s.Signals(t.Context())
+	want, parseErr := parseSignals(demo.Signals)
 	if err != nil || parseErr != nil || !reflect.DeepEqual(defs, want) {
 		t.Fatal(err, parseErr)
 	}
-	if events, err := s.events(t.Context(), "old"); err != nil || len(events) != 1 || events[0].Value != false {
+	if events, err := s.Events(t.Context(), "old"); err != nil || len(events) != 1 || events[0].Value != false {
 		t.Fatal(events, err)
 	}
-	if params, err := s.parameters(t.Context(), ""); err != nil || len(params) != 9 {
+	if params, err := s.Parameters(t.Context(), ""); err != nil || len(params) != 9 {
 		t.Fatal(len(params), err)
 	}
 }
 
 func TestMachineCoverage(t *testing.T) {
-	defs, err := parseSignals(demoSignals)
+	defs, err := parseSignals(demo.Signals)
 	if err != nil || len(defs) != 38 {
 		t.Fatal(len(defs), err)
 	}
-	events, err := (JSONLSource{bytes.NewReader(machineEvents)}).ReadBatch(t.Context())
+	events, err := ReadJSONL(t.Context(), bytes.NewReader(demo.MachineEvents))
 	if err != nil || len(events) != 115 {
 		t.Fatal(len(events), err)
 	}

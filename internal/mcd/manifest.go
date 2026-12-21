@@ -1,10 +1,12 @@
-package main
+package mcd
 
 import (
 	"fmt"
 	"math"
 	"os"
 	"strings"
+
+	"github.com/shiftz300/cabbage-backend/internal/store"
 )
 
 // NX exports offsets, types and conversion factors for the actual assembly.
@@ -34,7 +36,7 @@ type mcdManifestChannel struct {
 	Source     string  `json:"source,omitempty"`
 }
 
-type mcdSignalDefinition struct {
+type SignalDefinition struct {
 	Signal     string  `json:"signal"`
 	Label      string  `json:"label"`
 	Category   string  `json:"category"`
@@ -56,7 +58,7 @@ func loadMCDManifest(path string) (mcdLayout, string, error) {
 	}
 	defer f.Close()
 	var manifest mcdManifest
-	if err := decodeJSON(f, &manifest); err != nil {
+	if err := store.DecodeJSON(f, &manifest); err != nil {
 		return mcdLayout{}, "", err
 	}
 	if manifest.WireByteOrder != "big" && manifest.WireByteOrder != "little" {
@@ -64,7 +66,7 @@ func loadMCDManifest(path string) (mcdLayout, string, error) {
 	}
 	layout := mcdLayout{
 		Bytes: manifest.PacketBytes, scales: make(map[string]float64),
-		definitions: make([]mcdSignalDefinition, 0, len(manifest.Channels)),
+		definitions: make([]SignalDefinition, 0, len(manifest.Channels)),
 	}
 	for _, ch := range manifest.Channels {
 		var fieldType string
@@ -87,7 +89,7 @@ func loadMCDManifest(path string) (mcdLayout, string, error) {
 		} else if ch.Source == "mcd_simulation" {
 			category = "MCD 仿真反馈"
 		}
-		layout.definitions = append(layout.definitions, mcdSignalDefinition{
+		layout.definitions = append(layout.definitions, SignalDefinition{
 			Signal: ch.Name, Label: label, Category: category,
 			Object: ch.Object, PropertyID: ch.PropertyID, Type: fieldType,
 			Offset: ch.Offset, Unit: unit, WireUnit: ch.WireUnit, Scale: ch.Scale, Source: ch.Source,
@@ -164,16 +166,16 @@ func describeMCDChannel(ch mcdManifestChannel) (label, category, unit string) {
 	return object + " · " + property, category, unit
 }
 
-func (a *mcdAdapter) signals() []mcdSignalDefinition {
+func (a *Adapter) Signals() []SignalDefinition {
 	if a == nil {
-		return []mcdSignalDefinition{}
+		return []SignalDefinition{}
 	}
 	if a.config.RX.definitions != nil {
 		return a.config.RX.definitions
 	}
-	defs := make([]mcdSignalDefinition, 0, len(a.config.RX.Fields))
+	defs := make([]SignalDefinition, 0, len(a.config.RX.Fields))
 	for _, field := range a.config.RX.Fields {
-		defs = append(defs, mcdSignalDefinition{
+		defs = append(defs, SignalDefinition{
 			Signal: field.Signal, Label: field.Signal, Category: "MCD",
 			Type: field.Type, Offset: field.Offset, Bit: field.Bit, Scale: 1,
 		})

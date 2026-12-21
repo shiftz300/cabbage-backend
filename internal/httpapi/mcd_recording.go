@@ -1,27 +1,30 @@
-package main
+package httpapi
 
 import (
 	"database/sql"
 	"errors"
 	"net/http"
+
+	"github.com/shiftz300/cabbage-backend/internal/mcd"
+	"github.com/shiftz300/cabbage-backend/internal/store"
 )
 
 func recordingProblem(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, errMCDRecordingBusy), errors.Is(err, errMCDReplayBusy):
+	case errors.Is(err, mcd.ErrRecordingBusy), errors.Is(err, mcd.ErrReplayBusy):
 		problem(w, 409, err.Error())
-	case errors.Is(err, sql.ErrNoRows), errors.Is(err, errMCDNothing):
+	case errors.Is(err, sql.ErrNoRows), errors.Is(err, mcd.ErrNothing):
 		problem(w, 404, "recording not found")
-	case errors.Is(err, errMCDNoFrames):
+	case errors.Is(err, mcd.ErrNoFrames):
 		problem(w, 400, err.Error())
 	default:
 		storageError(w, err)
 	}
 }
 
-func registerMCDRecordingRoutes(mux *http.ServeMux, r *mcdRecordingManager, adapter *mcdAdapter) {
+func registerMCDRecordingRoutes(mux *http.ServeMux, r *mcd.RecordingManager, adapter *mcd.Adapter) {
 	mux.HandleFunc("GET /api/v1/mcd/recordings", func(w http.ResponseWriter, req *http.Request) {
-		list, err := r.list(req.Context(), req.URL.Query().Get("current") == "1")
+		list, err := r.List(req.Context(), req.URL.Query().Get("current") == "1")
 		if err != nil {
 			recordingProblem(w, err)
 			return
@@ -33,7 +36,7 @@ func registerMCDRecordingRoutes(mux *http.ServeMux, r *mcdRecordingManager, adap
 			problem(w, 409, "MCD adapter disabled")
 			return
 		}
-		info, err := r.start(req.Context(), adapter)
+		info, err := r.Start(req.Context(), adapter)
 		if err != nil {
 			recordingProblem(w, err)
 			return
@@ -41,7 +44,7 @@ func registerMCDRecordingRoutes(mux *http.ServeMux, r *mcdRecordingManager, adap
 		respond(w, 201, info)
 	})
 	mux.HandleFunc("DELETE /api/v1/mcd/recording", func(w http.ResponseWriter, req *http.Request) {
-		info, err := r.stop(req.Context())
+		info, err := r.Stop(req.Context())
 		if err != nil {
 			recordingProblem(w, err)
 			return
@@ -50,26 +53,26 @@ func registerMCDRecordingRoutes(mux *http.ServeMux, r *mcdRecordingManager, adap
 	})
 	mux.HandleFunc("GET /api/v1/mcd/recordings/{id}/signals", func(w http.ResponseWriter, req *http.Request) {
 		id := req.PathValue("id")
-		if !validID.MatchString(id) {
+		if !store.ValidID(id) {
 			problem(w, 400, "invalid recording id")
 			return
 		}
-		_, saved, err := r.recording(req.Context(), id)
+		definitions, err := r.RecordingSignals(req.Context(), id)
 		if err != nil {
 			recordingProblem(w, err)
 			return
 		}
-		respond(w, 200, map[string]any{"items": saved.Definitions})
+		respond(w, 200, map[string]any{"items": definitions})
 	})
 	mux.HandleFunc("POST /api/v1/mcd/replay", func(w http.ResponseWriter, req *http.Request) {
 		var body struct {
 			ID string `json:"id"`
 		}
-		if err := decodeJSON(http.MaxBytesReader(w, req.Body, 4096), &body); err != nil || !validID.MatchString(body.ID) {
+		if err := store.DecodeJSON(http.MaxBytesReader(w, req.Body, 4096), &body); err != nil || !store.ValidID(body.ID) {
 			problem(w, 400, "expected recording id")
 			return
 		}
-		state, err := r.startReplay(req.Context(), body.ID)
+		state, err := r.StartReplay(req.Context(), body.ID)
 		if err != nil {
 			recordingProblem(w, err)
 			return
@@ -77,7 +80,7 @@ func registerMCDRecordingRoutes(mux *http.ServeMux, r *mcdRecordingManager, adap
 		respond(w, 200, state)
 	})
 	mux.HandleFunc("DELETE /api/v1/mcd/replay", func(w http.ResponseWriter, req *http.Request) {
-		if err := r.stopReplay(req.Context()); err != nil {
+		if err := r.StopReplay(req.Context()); err != nil {
 			recordingProblem(w, err)
 			return
 		}

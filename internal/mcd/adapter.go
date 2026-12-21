@@ -1,4 +1,4 @@
-package main
+package mcd
 
 import (
 	"context"
@@ -12,9 +12,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/shiftz300/cabbage-backend/internal/replay"
+	"github.com/shiftz300/cabbage-backend/internal/store"
 )
 
-type mcdConfig struct {
+type Config struct {
 	Local             string    `json:"local"`
 	Remote            string    `json:"remote"`
 	IntervalMS        int       `json:"interval_ms"`
@@ -26,14 +29,14 @@ type mcdConfig struct {
 	RXManifest        string    `json:"rx_manifest,omitempty"`
 }
 
-func loadMCDConfig(path string) (mcdConfig, error) {
-	var c mcdConfig
+func LoadConfig(path string) (Config, error) {
+	var c Config
 	f, err := os.Open(path)
 	if err != nil {
 		return c, err
 	}
 	defer f.Close()
-	if err := decodeJSON(f, &c); err != nil {
+	if err := store.DecodeJSON(f, &c); err != nil {
 		return c, err
 	}
 	if c.RXManifest != "" {
@@ -56,7 +59,7 @@ func loadMCDConfig(path string) (mcdConfig, error) {
 	return c, nil
 }
 
-type mcdState struct {
+type State struct {
 	Enabled      bool           `json:"enabled"`
 	ReceiveOnly  bool           `json:"receive_only"`
 	Connected    bool           `json:"connected"`
@@ -81,29 +84,25 @@ type mcdState struct {
 type mcdTargetChange struct {
 	address *net.UDPAddr
 	label   string
-	reply   chan mcdState
+	reply   chan State
 }
 
-type mcdAdapter struct {
-	config        mcdConfig
+type Adapter struct {
+	config        Config
 	conn          *net.UDPConn
 	remote        *net.UDPAddr
 	order         binary.ByteOrder
-	player        *Player
-	recorder      *mcdRecordingManager
+	player        *replay.Player
+	recorder      *RecordingManager
 	targetChanges chan mcdTargetChange
 
 	mu      sync.RWMutex
-	current mcdState
+	current State
 	cancel  context.CancelFunc
 	done    chan struct{}
 }
 
-func startMCD(ctx context.Context, c mcdConfig, p *Player) (*mcdAdapter, error) {
-	return startMCDWithRecorder(ctx, c, p, nil)
-}
-
-func startMCDWithRecorder(ctx context.Context, c mcdConfig, p *Player, recorder *mcdRecordingManager) (*mcdAdapter, error) {
+func Start(ctx context.Context, c Config, p *replay.Player, recorder *RecordingManager) (*Adapter, error) {
 	if c.IntervalMS < 1 || c.IntervalMS > 1000 || c.TimeoutMS < c.IntervalMS || c.TimeoutMS > 60000 {
 		return nil, fmt.Errorf("invalid MCD interval_ms or timeout_ms")
 	}
@@ -135,7 +134,7 @@ func startMCDWithRecorder(ctx context.Context, c mcdConfig, p *Player, recorder 
 			}
 			continue
 		}
-		if _, ok := p.defaults[f.Signal]; !ok {
+		if !p.HasSignal(f.Signal) {
 			return nil, fmt.Errorf("MCD tx: signal %q missing from dictionary", f.Signal)
 		}
 	}
@@ -143,7 +142,7 @@ func startMCDWithRecorder(ctx context.Context, c mcdConfig, p *Player, recorder 
 	if err != nil {
 		return nil, fmt.Errorf("MCD local: %w", err)
 	}
-	remote, remoteLabel, err := resolveMCDTarget(c.Remote)
+	remote, remoteLabel, err := ResolveTarget(c.Remote)
 	if err != nil {
 		return nil, err
 	}
@@ -152,16 +151,16 @@ func startMCDWithRecorder(ctx context.Context, c mcdConfig, p *Player, recorder 
 		return nil, fmt.Errorf("MCD listen: %w", err)
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	a := &mcdAdapter{
+	a := &Adapter{
 		config: c, conn: conn, remote: remote, order: order, player: p, recorder: recorder, targetChanges: make(chan mcdTargetChange),
-		current: mcdState{Enabled: true, ReceiveOnly: receiveOnly, Local: conn.LocalAddr().String(), Target: remoteLabel, Remote: remoteLabel, Feedback: c.RX.unknown()},
+		current: State{Enabled: true, ReceiveOnly: receiveOnly, Local: conn.LocalAddr().String(), Target: remoteLabel, Remote: remoteLabel, Feedback: c.RX.unknown()},
 		cancel:  cancel, done: make(chan struct{}),
 	}
 	go a.loop(ctx)
 	return a, nil
 }
 
-func resolveMCDTarget(value string) (*net.UDPAddr, string, error) {
+func ResolveTarget(value string) (*net.UDPAddr, string, error) {
 	value = strings.TrimSpace(value)
 	remoteAddress := value
 	autoPeer := strings.HasPrefix(remoteAddress, "auto:")
@@ -184,20 +183,20 @@ func resolveMCDTarget(value string) (*net.UDPAddr, string, error) {
 
 // Change the peer at runtime on the receiver goroutine. The UDP socket retains
 // its local port so NX can continue sending even when the target is edited.
-func (a *mcdAdapter) setTarget(ctx context.Context, address *net.UDPAddr, label string) (mcdState, error) {
-	change := mcdTargetChange{address: address, label: label, reply: make(chan mcdState, 1)}
+func (a *Adapter) SetTarget(ctx context.Context, address *net.UDPAddr, label string) (State, error) {
+	change := mcdTargetChange{address: address, label: label, reply: make(chan State, 1)}
 	select {
 	case a.targetChanges <- change:
 	case <-ctx.Done():
-		return mcdState{}, ctx.Err()
+		return State{}, ctx.Err()
 	case <-a.done:
-		return mcdState{}, fmt.Errorf("MCD adapter stopped")
+		return State{}, fmt.Errorf("MCD adapter stopped")
 	}
 	select {
 	case state := <-change.reply:
 		return state, nil
 	case <-a.done:
-		return mcdState{}, fmt.Errorf("MCD adapter stopped")
+		return State{}, fmt.Errorf("MCD adapter stopped")
 	}
 }
 
@@ -209,9 +208,9 @@ func (l mcdLayout) unknown() map[string]any {
 	return values
 }
 
-func (a *mcdAdapter) state() mcdState {
+func (a *Adapter) State() State {
 	if a == nil {
-		return mcdState{Feedback: map[string]any{}}
+		return State{Feedback: map[string]any{}}
 	}
 	a.mu.RLock()
 	defer a.mu.RUnlock()
@@ -220,23 +219,21 @@ func (a *mcdAdapter) state() mcdState {
 
 // Feedback maps are immutable once published. Diagnostics remain available
 // through HTTP even when the peer is silent or sends malformed packets.
-func (a *mcdAdapter) update(s mcdState, publish bool) {
+func (a *Adapter) update(s State, publish bool) {
 	a.mu.Lock()
 	a.current = s
 	a.mu.Unlock()
 	if publish {
-		a.player.mu.Lock()
-		a.player.publishLocked(Message{"mcd", s})
-		a.player.mu.Unlock()
+		a.player.Publish(replay.Message{Type: "mcd", Data: s})
 	}
 }
 
-func (a *mcdAdapter) close() {
+func (a *Adapter) Close() {
 	a.cancel()
 	<-a.done
 }
 
-func (a *mcdAdapter) loop(ctx context.Context) {
+func (a *Adapter) loop(ctx context.Context) {
 	defer close(a.done)
 	defer a.conn.Close()
 	c := a.config
@@ -244,7 +241,7 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 	timeout := time.Duration(c.TimeoutMS) * time.Millisecond
 	tx := make([]byte, c.TX.Bytes)
 	rx := make([]byte, 65536)
-	s := a.state()
+	s := a.State()
 	var lastRX, lastPublish time.Time
 	nextSend := time.Now()
 	remote := a.remote
@@ -281,7 +278,7 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 			}
 			lastRX = time.Time{}
 			nextSend = now
-			s = mcdState{Enabled: true, ReceiveOnly: s.ReceiveOnly, Local: s.Local,
+			s = State{Enabled: true, ReceiveOnly: s.ReceiveOnly, Local: s.Local,
 				Target: change.label, Remote: change.label, Feedback: c.RX.unknown()}
 			a.update(s, true)
 			lastPublish = now
@@ -298,7 +295,7 @@ func (a *mcdAdapter) loop(ctx context.Context) {
 		if !now.Before(nextSend) {
 			oldHex, oldError := s.TXHex, s.TXError
 			s.TXError = ""
-			if err := c.TX.encode(tx, a.order, a.player.state()); err != nil {
+			if err := c.TX.encode(tx, a.order, a.player.State()); err != nil {
 				s.TXError = err.Error()
 			}
 			if len(tx) != 0 && len(remote.IP) != 0 {

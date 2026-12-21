@@ -1,4 +1,4 @@
-package main
+package store
 
 import (
 	"bytes"
@@ -8,9 +8,12 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/shiftz300/cabbage-backend/demo"
 )
 
 //go:embed schema.sql
@@ -18,13 +21,23 @@ var schema string
 
 type Store struct{ db *sql.DB }
 
+func (s *Store) DB() *sql.DB { return s.db }
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) Healthy(ctx context.Context) (bool, error) {
+	var ok bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM events) AND EXISTS(SELECT 1 FROM parameters) AND EXISTS(SELECT 1 FROM signals)`).Scan(&ok)
+	return ok, err
+}
+
 type Run struct {
 	ID         string `json:"id"`
 	EventCount int    `json:"event_count"`
 	DurationMS int64  `json:"duration_ms"`
 }
 
-func openStore(ctx context.Context, path string) (*Store, error) {
+func Open(ctx context.Context, path string) (*Store, error) {
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		return nil, err
@@ -49,15 +62,15 @@ func (s *Store) init(ctx context.Context) error {
 	if version < 0 || version > 2 {
 		return fmt.Errorf("unsupported schema version %d", version)
 	}
-	signals, err := parseSignals(demoSignals)
+	signals, err := parseSignals(demo.Signals)
 	if err != nil {
 		return err
 	}
-	params, err := parseParameters(demoParameters)
+	params, err := parseParameters(demo.Parameters)
 	if err != nil {
 		return err
 	}
-	events, err := (JSONLSource{bytes.NewReader(bytes.Join([][]byte{demoEvents, machineEvents}, []byte("\n")))}).ReadBatch(ctx)
+	events, err := ReadJSONL(ctx, bytes.NewReader(bytes.Join([][]byte{demo.CutEvents, demo.MachineEvents}, []byte("\n"))))
 	if err != nil {
 		return err
 	}
@@ -94,7 +107,7 @@ func (s *Store) init(ctx context.Context) error {
 	return tx.Commit()
 }
 
-func (s *Store) signals(ctx context.Context) ([]Signal, error) {
+func (s *Store) Signals(ctx context.Context) ([]Signal, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT signal,device,label,unit,kind,availability,description FROM signals ORDER BY rowid`)
 	if err != nil {
 		return nil, err
@@ -111,8 +124,8 @@ func (s *Store) signals(ctx context.Context) ([]Signal, error) {
 	return items, rows.Err()
 }
 
-func (s *Store) importBatch(ctx context.Context, params []Parameter, src EventSource) error {
-	events, err := src.ReadBatch(ctx)
+func (s *Store) ImportJSONL(ctx context.Context, params []Parameter, r io.Reader) error {
+	events, err := ReadJSONL(ctx, r)
 	if err != nil {
 		return err
 	}
@@ -169,7 +182,7 @@ func insertBatch(ctx context.Context, tx *sql.Tx, params []Parameter, events []E
 	return nil
 }
 
-func (s *Store) parameters(ctx context.Context, component string) ([]Parameter, error) {
+func (s *Store) Parameters(ctx context.Context, component string) ([]Parameter, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT component,parameter,value,unit,origin,source FROM parameters
         WHERE ?='' OR component=? ORDER BY rowid`, component, component)
 	if err != nil {
@@ -187,7 +200,7 @@ func (s *Store) parameters(ctx context.Context, component string) ([]Parameter, 
 	return items, rows.Err()
 }
 
-func (s *Store) runs(ctx context.Context) ([]Run, error) {
+func (s *Store) Runs(ctx context.Context) ([]Run, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT run,COUNT(*),MAX(t_ms) FROM events GROUP BY run ORDER BY run`)
 	if err != nil {
 		return nil, err
@@ -204,7 +217,7 @@ func (s *Store) runs(ctx context.Context) ([]Run, error) {
 	return items, rows.Err()
 }
 
-func (s *Store) events(ctx context.Context, id string) ([]Event, error) {
+func (s *Store) Events(ctx context.Context, id string) ([]Event, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT payload FROM events WHERE run=?
         ORDER BY t_ms,source,device,seq`, id)
 	if err != nil {
@@ -218,7 +231,7 @@ func (s *Store) events(ctx context.Context, id string) ([]Event, error) {
 			return nil, err
 		}
 		var e Event
-		if err := decodeJSON(strings.NewReader(payload), &e); err != nil {
+		if err := DecodeJSON(strings.NewReader(payload), &e); err != nil {
 			return nil, err
 		}
 		events = append(events, e)

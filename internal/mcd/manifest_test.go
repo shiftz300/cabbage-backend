@@ -1,16 +1,13 @@
-package main
+package mcd
 
 import (
 	"encoding/binary"
-	"encoding/json"
 	"math"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 )
 
 func TestCabbageTelemetryManifest(t *testing.T) {
-	c, err := loadMCDConfig("mcd/udp-nx12.json")
+	c, err := LoadConfig("testdata/udp-nx12.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,21 +41,18 @@ func TestCabbageTelemetryManifest(t *testing.T) {
 			t.Fatalf("%s: got %v, want %v", signal, values[signal], want)
 		}
 	}
-	handler := (&API{}).routesWithMCD(&mcdAdapter{config: c})
-	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/mcd/signals", nil))
-	var body struct{ Items []mcdSignalDefinition }
-	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || recorder.Code != 200 || len(body.Items) != 271 {
-		t.Fatal("manifest metadata response", err, recorder.Code, len(body.Items))
+	defs := (&Adapter{config: c}).Signals()
+	if len(defs) != 271 {
+		t.Fatal("manifest metadata", len(defs))
 	}
-	d := body.Items[1]
+	d := defs[1]
 	if d.Signal != "udp_infeed_entry_distancesensor_1_distance_mm" || d.Unit != "mm" || d.Offset != 4 || d.Scale != 1000 {
 		t.Fatal(d)
 	}
 }
 
 func TestElectricalMCDManifest(t *testing.T) {
-	c, err := loadMCDConfig("mcd/udp-nx12-electrical.json")
+	c, err := LoadConfig("testdata/udp-nx12-electrical.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +77,7 @@ func TestElectricalMCDManifest(t *testing.T) {
 }
 
 func TestMonitoringMCDManifest(t *testing.T) {
-	c, err := loadMCDConfig("mcd/udp-nx12-monitoring.json")
+	c, err := LoadConfig("../../mcd/udp-nx12-monitoring.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,10 +1,9 @@
-package main
+package store
 
 import (
 	"bufio"
 	"bytes"
 	"context"
-	_ "embed"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -16,18 +15,6 @@ import (
 	"strconv"
 	"strings"
 )
-
-//go:embed demo/parameters.csv
-var demoParameters []byte
-
-//go:embed demo/cut-example.jsonl
-var demoEvents []byte
-
-//go:embed demo/signals.csv
-var demoSignals []byte
-
-//go:embed demo/machine-example.jsonl
-var machineEvents []byte
 
 type Signal struct {
 	Signal       string `json:"signal"`
@@ -62,7 +49,7 @@ func parseSignals(data []byte) ([]Signal, error) {
 
 func validSignal(device, signal string) bool {
 	prefix, name, ok := strings.Cut(signal, ".")
-	return (device == "cut" || device == "leaf" || device == "pack") && ok && prefix == device && validID.MatchString(name)
+	return (device == "cut" || device == "leaf" || device == "pack") && ok && prefix == device && ValidID(name)
 }
 
 type Parameter struct {
@@ -119,8 +106,10 @@ type Event struct {
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
 
+func ValidID(id string) bool { return validID.MatchString(id) }
+
 func (e Event) validate() error {
-	if e.Version != 1 || !validID.MatchString(e.Run) || !validID.MatchString(e.Source) || e.Seq < 0 || e.TimeMS < 0 {
+	if e.Version != 1 || !ValidID(e.Run) || !ValidID(e.Source) || e.Seq < 0 || e.TimeMS < 0 {
 		return errors.New("invalid v, run, source, seq or t_ms")
 	}
 	if !validSignal(e.Device, e.Signal) {
@@ -137,7 +126,7 @@ func (e Event) validate() error {
 	return errors.New("value must be a boolean or finite number")
 }
 
-func decodeJSON(r io.Reader, dst any) error {
+func DecodeJSON(r io.Reader, dst any) error {
 	dec := json.NewDecoder(r)
 	dec.UseNumber()
 	dec.DisallowUnknownFields()
@@ -153,16 +142,8 @@ func decodeJSON(r io.Reader, dst any) error {
 	return nil
 }
 
-// EventSource supplies a bounded batch. A future bus master can emit a
-// decoded poll batch here without holding a DB transaction during serial I/O.
-type EventSource interface {
-	ReadBatch(context.Context) ([]Event, error)
-}
-
-type JSONLSource struct{ Reader io.Reader }
-
-func (s JSONLSource) ReadBatch(ctx context.Context) ([]Event, error) {
-	scanner := bufio.NewScanner(s.Reader)
+func ReadJSONL(ctx context.Context, r io.Reader) ([]Event, error) {
+	scanner := bufio.NewScanner(r)
 	var events []Event
 	for line := 1; scanner.Scan(); line++ {
 		if err := ctx.Err(); err != nil {
@@ -173,7 +154,7 @@ func (s JSONLSource) ReadBatch(ctx context.Context) ([]Event, error) {
 		}
 		// Negative sentinels distinguish missing/null fields from valid zeroes.
 		e := Event{Seq: -1, TimeMS: -1}
-		if err := decodeJSON(bytes.NewReader(scanner.Bytes()), &e); err != nil {
+		if err := DecodeJSON(bytes.NewReader(scanner.Bytes()), &e); err != nil {
 			return nil, fmt.Errorf("event line %d: %w", line, err)
 		}
 		if err := e.validate(); err != nil {
