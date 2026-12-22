@@ -39,6 +39,41 @@ go run . -mcd mcd/udp-nx12-monitoring.json
 
 通用二进制编解码支持 BOOL、BYTE、WORD、DWORD、INT、DINT、REAL、LREAL（DREAL 同义），整数和 IEEE 754 浮点数支持大小端。TX 与 RX 可独立定义。当前监测配置只接收数据，其他双向配置可按需定义 TX 字段从固件回放快照读取，idle、停止、完成时输出零。
 
+## 电机启停（NX 双向 UDP）
+
+NX 12 支持通过 MCD 的输入信号改变速度控制对象的运行参数。Siemens 的 [MCD 信号映射培训资料（第 22–25 页）](https://www.automation.siemens.com/sce-static/learning-training-documents/tia-portal/digital-twin/sce-150-006-mcd-tia-com-digital-twin-at-education-signal-mapping-mcd-hs-darmstadt-0220-en.pdf) 使用 BOOL 输入控制 Speed Control 的 `active`，并通过另一输入设置速度。当前只需启停，启动速度沿用装配中的速度控制设置。
+
+先在 Windows 的 NX 装配副本中建立下面三项 BOOL 型 MCD 输入信号，默认值 `false`。在 Signal Adapter（信号适配器）为对应的 Speed Control 选择 `active` 参数，并用输入信号直接赋值。送料和刀盘原装配包含 `sprocket_motor_SpeedControl(1)`、`Blade_Motor` 名称；主动滚筒需在 NX 中找到与 `roller_drive_HingeJoint(1)` 对应的速度控制对象，检查已有齿轮/速度约束后再建立映射。
+
+| NX 接收信号（建议名称） | 对象 | 字节偏移 | 位 |
+| --- | --- | ---: | ---: |
+| `udp_cmd_feed_enabled` | 送料速度控制 | 0 | 0 |
+| `udp_cmd_blade_enabled` | 刀盘速度控制 | 1 | 0 |
+| `udp_cmd_roller_enabled` | 主动滚筒速度控制 | 2 | 0 |
+
+在 External Signal Configuration → UDP 中给当前连接增加 **3 字节接收区**，保留原 60 字节发送区与大端序。将上述外部信号映射至 MCD 输入信号，保存后核对实际接收字段的类型、偏移和缓冲区大小。后端配置中的 `motor.*.enabled` 是对应三个字段的内部名称，UDP 线上按偏移传输布尔值。三字节是约定的后端发送布局，若 NX 导出显示其他对齐方式，先同步修改 `tx` 配置。
+
+Mac 在 NX 配置完成后使用双向配置启动。
+
+```sh
+go run . -mcd mcd/udp-nx12-control.json
+```
+
+也可将该配置复制为 `udp.local.json` 并沿用本机及 Windows 地址。每 20 ms 发送完整命令帧，布尔量分别为 `0x01`（启用）或 `0x00`（停止驱动）。三个命令初始全为零，反馈超时、切换 UDP 目标或正常退出时清零。重连后需要重新发出启用命令。NX 停止驱动后的实际减速取决于模型的惯性、摩擦和约束；转速反馈用于观察运动是否停止。NX 接收端若需要在网络失联时主动停驱动，应配置自身的通信超时逻辑。
+
+输送带 `BeltLoop` 行为脚本根据主动滚筒的角位移更新带速及挡条的位置，从动滚筒与输送带保留数值反馈。
+
+控制台顶栏的电机控制区始终使用实时 UDP 数据。录制回放和固件样例不会触发手动电机命令。启用双向配置并收到合法回传后，启停按钮可用；监测配置下显示「未配置」。
+
+```sh
+curl -X PUT http://127.0.0.1:8080/api/v1/mcd/motors/feed \
+  -H 'Content-Type: application/json' -d '{"enabled":true}'
+curl -X PUT http://127.0.0.1:8080/api/v1/mcd/motors/feed \
+  -H 'Content-Type: application/json' -d '{"enabled":false}'
+```
+
+`/motors/{id}` 接受 `feed`、`blade`、`roller`。返回的 `motor_commands` 表示后端请求状态，实际运动以反馈为准。未配置或启动时没有有效实时反馈返回 409。当前接收布局的实际 NX 联动需在 Windows 完成配置后验证。
+
 ## 状态与数据流
 
 | 方法 | 路径 |
@@ -46,6 +81,7 @@ go run . -mcd mcd/udp-nx12-monitoring.json
 | GET | /api/v1/mcd |
 | GET | /api/v1/mcd/signals |
 | POST | /api/v1/mcd/target |
+| PUT | /api/v1/mcd/motors/{id} |
 
 `GET /api/v1/mcd` 返回当前状态、原始报文、收发及拒绝计数、最近接收时间与诊断信息。`connected` 表示最近 `timeout_ms` 内收到合法数据，超时后反馈重置为 null。固定目标模式按配置验证发送端；自动模式根据首个合法帧学习实际发送端。`GET /api/v1/mcd/signals` 返回全部字段、偏移和单位。`POST /api/v1/mcd/target` 接收 `{"target":"192.168.42.209:50004"}`。
 

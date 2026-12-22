@@ -56,16 +56,18 @@ func (l mcdLayout) validate() error {
 	return nil
 }
 
-// Only a playing replay drives outputs. An absent command leaves its slot zero.
-func (l mcdLayout) encode(buf []byte, order binary.ByteOrder, s replay.Snapshot) error {
+// Manual motor commands are independent of legacy replay outputs.
+func (l mcdLayout) encode(buf []byte, order binary.ByteOrder, s replay.Snapshot, motors map[string]bool) error {
 	clear(buf)
-	if s.Status != "playing" {
-		return nil
-	}
 	for _, f := range l.Fields {
-		v := s.Signals[f.Signal]
-		if f.Signal == "playing" {
-			v = true
+		var v any
+		if id := motorID(f.Signal); id != "" {
+			v = motors[id]
+		} else if s.Status == "playing" {
+			v = s.Signals[f.Signal]
+			if f.Signal == "playing" {
+				v = true
+			}
 		}
 		if v != nil && !f.put(buf[f.Offset:], order, v) {
 			clear(buf)

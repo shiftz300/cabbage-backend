@@ -68,6 +68,24 @@ func New(s *store.Store, p *replay.Player, adapter *mcd.Adapter, recorder *mcd.R
 		}
 		respond(w, 200, state)
 	})
+	mux.HandleFunc("PUT /api/v1/mcd/motors/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Enabled *bool `json:"enabled"`
+		}
+		if err := store.DecodeJSON(http.MaxBytesReader(w, r.Body, 4096), &req); err != nil || req.Enabled == nil {
+			problem(w, 400, "expected enabled boolean")
+			return
+		}
+		state, err := adapter.SetMotor(r.Context(), r.PathValue("id"), *req.Enabled)
+		switch {
+		case errors.Is(err, mcd.ErrMotorUnavailable), errors.Is(err, mcd.ErrMotorDisconnected):
+			problem(w, 409, err.Error())
+		case err != nil:
+			problem(w, 503, err.Error())
+		default:
+			respond(w, 200, state)
+		}
+	})
 	mux.HandleFunc("GET /api/v1/mcd/signals", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"items": adapter.Signals()})
 	})

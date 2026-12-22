@@ -60,25 +60,26 @@ func LoadConfig(path string) (Config, error) {
 }
 
 type State struct {
-	Enabled      bool           `json:"enabled"`
-	ReceiveOnly  bool           `json:"receive_only"`
-	Connected    bool           `json:"connected"`
-	Local        string         `json:"local,omitempty"`
-	Target       string         `json:"target,omitempty"`
-	Remote       string         `json:"remote,omitempty"`
-	RXPeer       string         `json:"rx_peer,omitempty"`
-	LastPeer     string         `json:"last_peer,omitempty"`
-	LastBytes    int            `json:"last_bytes"`
-	RejectReason string         `json:"reject_reason,omitempty"`
-	TXPackets    uint64         `json:"tx_packets"`
-	RXPackets    uint64         `json:"rx_packets"`
-	Rejected     uint64         `json:"rejected_packets"`
-	LastRX       string         `json:"last_rx,omitempty"`
-	TXHex        string         `json:"tx_hex,omitempty"`
-	RXHex        string         `json:"rx_hex,omitempty"`
-	TXError      string         `json:"tx_error,omitempty"`
-	RXError      string         `json:"rx_error,omitempty"`
-	Feedback     map[string]any `json:"feedback"`
+	Enabled       bool            `json:"enabled"`
+	ReceiveOnly   bool            `json:"receive_only"`
+	Connected     bool            `json:"connected"`
+	Local         string          `json:"local,omitempty"`
+	Target        string          `json:"target,omitempty"`
+	Remote        string          `json:"remote,omitempty"`
+	RXPeer        string          `json:"rx_peer,omitempty"`
+	LastPeer      string          `json:"last_peer,omitempty"`
+	LastBytes     int             `json:"last_bytes"`
+	RejectReason  string          `json:"reject_reason,omitempty"`
+	TXPackets     uint64          `json:"tx_packets"`
+	RXPackets     uint64          `json:"rx_packets"`
+	Rejected      uint64          `json:"rejected_packets"`
+	LastRX        string          `json:"last_rx,omitempty"`
+	TXHex         string          `json:"tx_hex,omitempty"`
+	RXHex         string          `json:"rx_hex,omitempty"`
+	TXError       string          `json:"tx_error,omitempty"`
+	RXError       string          `json:"rx_error,omitempty"`
+	Feedback      map[string]any  `json:"feedback"`
+	MotorCommands map[string]bool `json:"motor_commands,omitempty"`
 }
 
 type mcdTargetChange struct {
@@ -95,6 +96,7 @@ type Adapter struct {
 	player        *replay.Player
 	recorder      *RecordingManager
 	targetChanges chan mcdTargetChange
+	motorChanges  chan motorChange
 
 	mu      sync.RWMutex
 	current State
@@ -128,6 +130,12 @@ func Start(ctx context.Context, c Config, p *replay.Player, recorder *RecordingM
 		return nil, fmt.Errorf("MCD rx layout: %w", err)
 	}
 	for _, f := range c.TX.Fields {
+		if motorID(f.Signal) != "" {
+			if f.Type != "BOOL" {
+				return nil, fmt.Errorf("manual motor command %s must be BOOL", f.Signal)
+			}
+			continue
+		}
 		if f.Signal == "playing" {
 			if f.Type != "BOOL" {
 				return nil, fmt.Errorf("playing must be BOOL")
@@ -152,8 +160,8 @@ func Start(ctx context.Context, c Config, p *replay.Player, recorder *RecordingM
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	a := &Adapter{
-		config: c, conn: conn, remote: remote, order: order, player: p, recorder: recorder, targetChanges: make(chan mcdTargetChange),
-		current: State{Enabled: true, ReceiveOnly: receiveOnly, Local: conn.LocalAddr().String(), Target: remoteLabel, Remote: remoteLabel, Feedback: c.RX.unknown()},
+		config: c, conn: conn, remote: remote, order: order, player: p, recorder: recorder, targetChanges: make(chan mcdTargetChange), motorChanges: make(chan motorChange),
+		current: State{Enabled: true, ReceiveOnly: receiveOnly, Local: conn.LocalAddr().String(), Target: remoteLabel, Remote: remoteLabel, Feedback: c.RX.unknown(), MotorCommands: c.TX.stoppedMotors()},
 		cancel:  cancel, done: make(chan struct{}),
 	}
 	go a.loop(ctx)
@@ -279,7 +287,7 @@ func (a *Adapter) loop(ctx context.Context) {
 			lastRX = time.Time{}
 			nextSend = now
 			s = State{Enabled: true, ReceiveOnly: s.ReceiveOnly, Local: s.Local,
-				Target: change.label, Remote: change.label, Feedback: c.RX.unknown()}
+				Target: change.label, Remote: change.label, Feedback: c.RX.unknown(), MotorCommands: c.TX.stoppedMotors()}
 			a.update(s, true)
 			lastPublish = now
 			publish = false
@@ -290,12 +298,26 @@ func (a *Adapter) loop(ctx context.Context) {
 			s.Connected = false
 			s.Feedback = c.RX.unknown()
 			s.RXError = "receive timeout"
+			s.MotorCommands = c.TX.stoppedMotors()
+			nextSend = now
 			publish = true
+		}
+		select {
+		case change := <-a.motorChanges:
+			err := s.setMotor(change.id, change.enabled)
+			if err == nil {
+				// Send the new image on this iteration, independent of replay state.
+				nextSend = now
+				a.update(s, true)
+				lastPublish = now
+			}
+			change.reply <- motorResult{state: s, err: err}
+		default:
 		}
 		if !now.Before(nextSend) {
 			oldHex, oldError := s.TXHex, s.TXError
 			s.TXError = ""
-			if err := c.TX.encode(tx, a.order, a.player.State()); err != nil {
+			if err := c.TX.encode(tx, a.order, a.player.State(), s.MotorCommands); err != nil {
 				s.TXError = err.Error()
 			}
 			if len(tx) != 0 && len(remote.IP) != 0 {

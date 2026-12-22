@@ -37,6 +37,7 @@ $("target-connect").onsubmit = async event => {
   const target = targetAddress.value.trim();
   if (!target) return;
   targetPending = true;
+  syncMotorControls(latestMCD?.data);
   targetAddress.disabled = true;
   $("target-apply").disabled = true;
   targetError.hidden = true;
@@ -62,6 +63,7 @@ $("target-connect").onsubmit = async event => {
     targetPending = false;
     targetAddress.disabled = false;
     syncMCDTarget(latestMCD?.data);
+    syncMotorControls(latestMCD?.data);
   }
 };
 
@@ -185,6 +187,7 @@ function controls() {
   $("connection").classList.toggle("online", online);
   $("connection").textContent = online ? "WS 已连接" : "WS 连接中断，正在重试";
   syncMCDTarget(latestMCD?.data);
+  syncMotorControls(latestMCD?.data);
 }
 
 async function request(path, method = "GET") {
@@ -230,62 +233,100 @@ function label(parent, tag, text, className) {
   return el;
 }
 
-const readings = new Map();
-function addReading(group, key, name, unit = "") {
-  const item = label($(group), "div", "", "metric");
-  item.title = key;
-  label(item, "dt", name, "");
-  const value = label(item, "dd", "—", "");
-  if (unit) label(value, "small", unit, "");
-  const number = value.firstChild;
-  if (!readings.has(key)) readings.set(key, []);
-  readings.get(key).push(raw => {
-    // Keep zero distinct from missing telemetry. Boolean states use 0 and 1.
-    number.nodeValue = raw == null ? "—" : unit === "%"
-      ? String(Number((raw * 100).toFixed(3))) : String(Number(raw));
-    value.classList.toggle("missing", raw == null);
-  });
-}
+const motorDefinitions = [
+  {id:"feed", label:"送料电机", speed:"udp_sprocket_motor_hingejoint_1_speed_deg_s"},
+  {id:"blade", label:"刀盘电机", speed:"udp_blade_joint_speed_deg_s"},
+  {id:"roller", label:"主动滚筒", speed:"udp_roller_drive_hingejoint_1_speed_deg_s"}
+];
+const motorNodes = new Map();
+const motorPending = new Set();
 
-function setupReadings() {
-  addReading("machine","cut.entry_active","入口红外");
-  addReading("machine","cut.ir2_active","第二路红外");
-  addReading("machine","cut.conveyor.pwm","切根输送 PWM","%");
-  addReading("machine","cut.blade.pwm","刀盘 PWM","%");
-  addReading("machine","leaf.conveyor.pwm","去黄叶输送 PWM","%");
-  for (let i = 1; i <= 3; i++) {
-    addReading("machine","pack.servo" + i + ".pulse_us","舵机 " + i + " 脉宽","μs");
+function setupMotorControls() {
+  const grid = $("motor-controls");
+  for (const motor of motorDefinitions) {
+    const card = label(grid, "article", "", "motor-card");
+    const heading = label(card, "div", "", "motor-title");
+    label(heading, "b", motor.label, "");
+    const status = label(heading, "span", "等待连接", "motor-command");
+    const speed = label(card, "div", "—", "motor-speed missing");
+    const number = speed.firstChild;
+    label(speed, "small", "rpm", "");
+    const buttons = label(card, "div", "", "motor-actions");
+    const start = label(buttons, "button", "▶ 启动", "motor-start");
+    const stop = label(buttons, "button", "■ 停止", "motor-stop");
+    start.disabled = stop.disabled = true;
+    start.onclick = () => commandMotor(motor.id, true);
+    stop.onclick = () => commandMotor(motor.id, false);
+    motorNodes.set(motor.id, {card, status, speed, number, start, stop});
   }
-  addReading("machine","leaf.pusher.direction","推杆方向");
-  addReading("machine","pack.lift.direction","升降方向");
-  addReading("machine","pack.pump.on_pin","开泵输出");
-  addReading("machine","pack.pump.off_pin","关泵输出");
-  addReading("cut","cut.entry_active","入口红外");
-  addReading("cut","cut.ir2_active","第二路红外");
-  addReading("cut","cut.blade_enable_cmd","刀盘命令");
+  const follower = label(grid, "article", "", "motor-card motor-follower");
+  label(follower, "b", "输送反馈", "");
+  const belt = label(follower, "div", "—", "motor-speed missing");
+  label(belt, "small", "mm/s · 带速", "");
+  const idle = label(follower, "div", "—", "motor-idle missing");
+  label(idle, "small", "rpm · 从动滚筒", "");
+  motorNodes.set("belt", {speed:belt, number:belt.firstChild});
+  motorNodes.set("idle", {speed:idle, number:idle.firstChild});
 }
 
-function showTime(time) {
-  $("elapsed").textContent = time == null ? "等待数据" : "最近事件 " + (time / 1000).toFixed(3) + " s";
+function updateMotorSpeed(node, raw, scale = 1) {
+  const text = typeof raw === "number" && Number.isFinite(raw) ? String(Number((raw * scale).toFixed(2))) : "—";
+  if (node.number.nodeValue !== text) node.number.nodeValue = text;
+  node.speed.classList.toggle("missing", text === "—");
 }
 
-function syncReadings() {
-  if ($("signal-source").value !== "replay") return;
-  const active = live.run === $("run").value;
-  for (const [key,updates] of readings) {
-    for (const update of updates) update(active ? live.signals[key] : null);
+function syncMotorControls(data) {
+  const commands = data?.motor_commands || {};
+  const configured = Object.keys(commands).length > 0;
+  const connected = online && !!data?.connected;
+  const status = $("motor-status");
+  status.textContent = !online ? "等待后端" : !data?.enabled ? "UDP 未启用" : !configured ?
+    "仅监测 · NX 需配置接收控制信号" : !connected ? "等待 MCD 回传" : data.tx_error ? "UDP 发送异常" : "控制已启用";
+  status.classList.toggle("online", connected && configured && !data?.tx_error);
+  const feedback = connected ? data.feedback : {};
+  for (const motor of motorDefinitions) {
+    const node = motorNodes.get(motor.id);
+    if (!node) continue;
+    const available = Object.hasOwn(commands, motor.id);
+    const enabled = available && commands[motor.id];
+    const busy = motorPending.has(motor.id) || targetPending;
+    node.status.textContent = !online || !data?.enabled ? "等待连接" : !available ? "未配置" : enabled ? "启动命令" : "停止命令";
+    node.card.classList.toggle("commanded", enabled);
+    node.start.disabled = !connected || !available || enabled || busy || !!data?.tx_error;
+    node.stop.disabled = !online || !available || !enabled || busy;
+    updateMotorSpeed(node, feedback?.[motor.speed], 1/6);
   }
-  const times = active ? Object.values(live.signal_meta).map(m => m.t_ms) : [];
-  showTime(times.length ? Math.max(...times) : null);
+  if (motorNodes.has("belt")) updateMotorSpeed(motorNodes.get("belt"), feedback?.udp_belt_transportsurface_parallel_speed_mm_s);
+  if (motorNodes.has("idle")) updateMotorSpeed(motorNodes.get("idle"), feedback?.udp_roller_idle_hingejoint_1_speed_deg_s, 1/6);
+}
+
+async function commandMotor(id, enabled) {
+  if (motorPending.has(id)) return;
+  const path = "/api/v1/mcd/motors/" + id;
+  const body = JSON.stringify({enabled});
+  const error = $("motor-error");
+  motorPending.add(id);
+  error.hidden = true;
+  syncMotorControls(latestMCD?.data);
+  print("> PUT " + path + " " + body, "request");
+  try {
+    const response = await fetch(path, {method:"PUT", headers:{"Content-Type":"application/json"}, body});
+    const data = await response.json();
+    if (!response.ok) throw Error(data.error || "HTTP " + response.status);
+    if (!latestMCD || latestMCD.data.target === data.target) acceptMCD(data, JSON.stringify({type:"mcd", data}));
+    print("< HTTP " + response.status + " " + path + " " + body, "request");
+  } catch (err) {
+    error.textContent = err.message;
+    error.hidden = false;
+    print("MCD 电机：" + err.message, "error");
+  } finally {
+    motorPending.delete(id);
+    syncMotorControls(latestMCD?.data);
+  }
 }
 
 function selectRun() {
   const id = $("run").value;
-  if ($("signal-source").value === "replay") {
-    $("sample").textContent = id;
-    $("cut").hidden = id !== cutRun;
-    $("machine").hidden = id !== machineRun;
-  }
   $("history").dataset.path = "runs/" + id + "/events";
   $("history").textContent = "GET /" + $("history").dataset.path;
   renderRows();
@@ -338,7 +379,6 @@ function applyValue(name, value, meta, flash) {
 }
 
 function syncRows() {
-  syncReadings();
   const active = live.run === $("run").value;
   for (const name of signalRows.keys()) {
     applyValue(name, active ? live.signals[name] ?? null : null,
@@ -395,54 +435,6 @@ function currentMCDDefinitions() {
 }
 
 let renderedMCDDefinitions = null;
-const mcdMetrics = [
-  ["udp_infeed_entry_distancesensor_1_triggered", "入口红外", "", 1],
-  ["udp_infeed_entry_distancesensor_1_distance_mm", "入口距离", "mm", 1],
-  ["udp_infeed_side_distancesensor_1_triggered", "侧向红外", "", 1],
-  ["udp_infeed_side_distancesensor_1_distance_mm", "侧向距离", "mm", 1],
-  ["udp_belt_transportsurface_parallel_speed_mm_s", "输送带速度", "mm/s", 1],
-  ["udp_sprocket_motor_hingejoint_1_speed_deg_s", "送料电机转速", "rpm", 1/6],
-  ["udp_blade_joint_speed_deg_s", "刀盘转速", "rpm", 1/6],
-  ["udp_roller_drive_hingejoint_1_speed_deg_s", "主动滚筒转速", "rpm", 1/6],
-  ["udp_roller_idle_hingejoint_1_speed_deg_s", "从动滚筒转速", "rpm", 1/6],
-  ["udp_test_block_com_x_mm", "物料位置 X", "mm", 1],
-  ["udp_test_block_com_y_mm", "物料位置 Y", "mm", 1],
-  ["udp_test_block_com_z_mm", "物料位置 Z", "mm", 1]
-];
-const mcdMetricNodes = new Map();
-
-function setupMCDReadings() {
-  for (const [signal, name, unit] of mcdMetrics) {
-    const metric = label($("mcd-readings"), "div", "", "metric");
-    metric.title = signal;
-    label(metric, "dt", name, "");
-    const value = label(metric, "dd", "—", "missing");
-    if (unit) label(value, "small", unit, "");
-    mcdMetricNodes.set(signal, {metric, value, number:value.firstChild});
-  }
-}
-
-function syncMCDReadings(data) {
-  const definitions = currentMCDDefinitions();
-  const hasSignal = signal => definitions.has(signal) || Object.hasOwn(data?.feedback || {}, signal);
-  $("mcd-readings").hidden = !mcdMetrics.some(([signal]) => hasSignal(signal));
-  const recorded = isRecordedSource();
-  $("sample").textContent = recorded ? "NX MCD · 录制回放" : "NX MCD · 实时仿真";
-  $("readings-note").textContent = "仿真反馈 · 转速由角速度换算 · — 未收到数据";
-  $("elapsed").textContent = recorded ? (data ? (data.position_ms / 1000).toFixed(2) + " / " + (data.duration_ms / 1000).toFixed(2) + " s" : "等待回放") :
-    (data?.last_rx ? "最近回传 " + new Date(data.last_rx).toLocaleTimeString() : "等待 MCD");
-  for (const [signal, , , scale] of mcdMetrics) {
-    const raw = data?.feedback?.[signal];
-    const text = raw == null ? "—" : String(Number((Number(raw)*scale).toFixed(3)));
-    const node = mcdMetricNodes.get(signal);
-    node.metric.hidden = !hasSignal(signal);
-    if (node.number.nodeValue !== text) {
-      node.number.nodeValue = text;
-      node.value.classList.toggle("missing", raw == null);
-    }
-  }
-}
-
 function valueClass(value) {
   return value === null ? "literal-null" : typeof value === "boolean" ?
     "literal-" + value : typeof value === "number" ? "number" : "";
@@ -453,17 +445,9 @@ function selectSignalSource(source) {
   $("replay-table").hidden = source !== "replay";
   $("mcd-table").hidden = source === "replay";
   if (source !== "replay") {
-    $("machine").hidden = true;
-    $("cut").hidden = true;
     const data = source === "mcd-recorded" ? latestMCDReplay?.data : latestMCD?.data;
     if (data) renderMCDRows(data);
-    syncMCDReadings(data);
   } else {
-    $("mcd-readings").hidden = true;
-    $("sample").textContent = $("run").value;
-    $("machine").hidden = $("run").value !== machineRun;
-    $("cut").hidden = $("run").value !== cutRun;
-    $("readings-note").textContent = "mock 模拟回放 · 开关 0 关 1 开 · 方向 −1 反向 0 停止 1 正向 · — 未收到数据";
     syncRows();
   }
   updateScope();
@@ -548,6 +532,7 @@ function renderMCD(now) {
   lastMCDRender = now;
   const {data, raw} = latestMCD;
   syncMCDTarget(data);
+  syncMotorControls(data);
   const source = $("signal-source");
   if (source.hidden) {
     source.hidden = false;
@@ -556,7 +541,6 @@ function renderMCD(now) {
   updateRecordingControls();
   if (source.value === "mcd") {
     renderMCDRows(data);
-    syncMCDReadings(data);
     updateScope();
   }
   // A compact history sample each second, plus changes in link/error state.
@@ -723,7 +707,6 @@ function acceptRecordedFrame(data, raw) {
     if (!isRecordedSource() || !latestMCDReplay) return;
     const {data,raw} = latestMCDReplay;
     renderMCDRows(data);
-    syncMCDReadings(data);
     updateScope();
     if (now - lastRecordedLog >= 1000 || lastRecordedStatus !== data.status) {
       print(raw, "mcd", undefined, "mcd replay  " + data.status + "  ·  " + durationLabel(data.position_ms) +
@@ -751,8 +734,6 @@ function acceptLive({type,data}) {
     live.signals[signal] = value;
     live.signal_meta[signal] = {source,device,seq,t_ms};
     if (data.run === $("run").value) {
-      for (const update of readings.get(signal) ?? []) update(value);
-      if ($("signal-source").value === "replay") showTime(t_ms);
       applyValue(signal,value,live.signal_meta[signal],true);
     }
   }
@@ -795,6 +776,7 @@ const reference = [
   ["GET","health","服务和存储健康检查"],
   ["GET","mcd","NX MCD UDP / 仿真回传、连接状态、收发报文"],
   ["POST","mcd/target","切换 MCD UDP 对端目标 · target"],
+  ["PUT","mcd/motors/{id}","MCD 电机启停 · feed / blade / roller · enabled (bool)"],
   ["GET","mcd/signals","MCD 字段表、信号、NX 对象、单位和字节偏移"],
   ["GET","mcd/recordings","MCD 录制记录及回放状态"],
   ["POST","mcd/recordings","开始录制实时 UDP 数据"],
@@ -929,7 +911,6 @@ function connect() {
       row.value = null;
       row.changed = false;
     }
-    if ($("signal-source").value !== "replay") syncMCDReadings(null);
     updateRecordingControls();
     updateScope();
     controls();
@@ -937,8 +918,7 @@ function connect() {
     setTimeout(connect, 1500);
   };
 }
-setupReadings();
-setupMCDReadings();
+setupMotorControls();
 selectRun();
 connect();
 loadReference();

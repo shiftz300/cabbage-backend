@@ -31,7 +31,7 @@ func TestMCDLayout(t *testing.T) {
 		"int": float64(-32768), "dint": float64(-200000), "real": 1.5, "double": -0.125}
 	for _, order := range []binary.ByteOrder{binary.LittleEndian, binary.BigEndian} {
 		buf := make([]byte, l.Bytes)
-		if err := l.encode(buf, order, s); err != nil {
+		if err := l.encode(buf, order, s, nil); err != nil {
 			t.Fatal(err)
 		}
 		if buf[0] != 0x81 || order.Uint32(buf[7:]) != math.Float32bits(1.5) {
@@ -48,7 +48,7 @@ func TestMCDLayout(t *testing.T) {
 		if _, err := l.decode(buf[:18], order); err == nil {
 			t.Fatal("accepted short frame")
 		}
-		if err := l.encode(buf, order, replay.Snapshot{Status: "stopped"}); err != nil || !bytes.Equal(buf, make([]byte, l.Bytes)) {
+		if err := l.encode(buf, order, replay.Snapshot{Status: "stopped"}, nil); err != nil || !bytes.Equal(buf, make([]byte, l.Bytes)) {
 			t.Fatal("nonzero stopped output", buf, err)
 		}
 	}
