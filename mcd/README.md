@@ -41,17 +41,7 @@ go run . -mcd mcd/udp-nx12-monitoring.json
 
 ## 电机启停（NX 双向 UDP）
 
-NX 12 支持通过 MCD 的输入信号改变速度控制对象的运行参数。Siemens 的 [MCD 信号映射培训资料（第 22–25 页）](https://www.automation.siemens.com/sce-static/learning-training-documents/tia-portal/digital-twin/sce-150-006-mcd-tia-com-digital-twin-at-education-signal-mapping-mcd-hs-darmstadt-0220-en.pdf) 使用 BOOL 输入控制 Speed Control 的 `active`，并通过另一输入设置速度。当前只需启停，启动速度沿用装配中的速度控制设置。
-
-先在 Windows 的 NX 装配副本中建立下面三项 BOOL 型 MCD 输入信号，默认值 `false`。在 Signal Adapter（信号适配器）为对应的 Speed Control 选择 `active` 参数，并用输入信号直接赋值。送料和刀盘原装配包含 `sprocket_motor_SpeedControl(1)`、`Blade_Motor` 名称；主动滚筒需在 NX 中找到与 `roller_drive_HingeJoint(1)` 对应的速度控制对象，检查已有齿轮/速度约束后再建立映射。
-
-| NX 接收信号（建议名称） | 对象 | 字节偏移 | 位 |
-| --- | --- | ---: | ---: |
-| `udp_cmd_feed_enabled` | 送料速度控制 | 0 | 0 |
-| `udp_cmd_blade_enabled` | 刀盘速度控制 | 1 | 0 |
-| `udp_cmd_roller_enabled` | 主动滚筒速度控制 | 2 | 0 |
-
-在 External Signal Configuration → UDP 中给当前连接增加 **3 字节接收区**，保留原 60 字节发送区与大端序。将上述外部信号映射至 MCD 输入信号，保存后核对实际接收字段的类型、偏移和缓冲区大小。后端配置中的 `motor.*.enabled` 是对应三个字段的内部名称，UDP 线上按偏移传输布尔值。三字节是约定的后端发送布局，若 NX 导出显示其他对齐方式，先同步修改 `tx` 配置。
+按 [固定双向控制协议 v1](CONTROL_PROTOCOL.md) 在 Windows 配置现有连接。协议约定 3 字节启停命令、60 字节原有反馈、现有连接 IP 和端口以及 NX 输入信号映射。Windows 直接使用该约定和模型内自查即可联调。
 
 Mac 在 NX 配置完成后使用双向配置启动。
 
