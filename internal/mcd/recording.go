@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -371,6 +372,16 @@ func (r *RecordingManager) recording(ctx context.Context, id string) (RecordingI
 
 func (r *RecordingManager) RecordingSignals(ctx context.Context, id string) ([]SignalDefinition, error) {
 	_, saved, err := r.recording(ctx, id)
+	for i := range saved.Definitions {
+		// Correct the display labels of historical recordings without changing their wire layout.
+		definition := &saved.Definitions[i]
+		switch definition.Object {
+		case "roller_drive_HingeJoint(1)", "roller_drive":
+			definition.Label = strings.Replace(definition.Label, "主动滚筒", "链传动滚轮 1", 1)
+		case "roller_idle_HingeJoint(1)", "roller_idle":
+			definition.Label = strings.Replace(definition.Label, "从动滚筒", "链传动滚轮 2", 1)
+		}
+	}
 	return saved.Definitions, err
 }
 

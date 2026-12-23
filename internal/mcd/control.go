@@ -18,8 +18,6 @@ func motorID(signal string) string {
 		return "feed"
 	case "motor.blade.enabled":
 		return "blade"
-	case "motor.roller.enabled":
-		return "roller"
 	default:
 		return ""
 	}

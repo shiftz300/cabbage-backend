@@ -39,7 +39,7 @@ main>section {position:relative;padding:10px 0}
 .motor-heading {grid-template-columns:auto auto minmax(0,1fr)}
 #motor-status {text-align:right}
 #motor-status.online {color:#82e7b2}
-.motor-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.motor-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .motor-card {min-width:0;border:1px solid var(--line);border-radius:4px;padding:7px 10px;background:#14191e}
 .motor-title {display:flex;align-items:center;justify-content:space-between;gap:6px}
 .motor-title b,.motor-follower>b {color:#b7c7d7;font-weight:600}
@@ -47,6 +47,7 @@ main>section {position:relative;padding:10px 0}
 .motor-card.commanded {border-color:#3a745f}
 .motor-card.commanded .motor-command {color:#82e7b2}
 .motor-speed {color:#82e7b2;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.5}
+.roller-feedback {display:flex;flex-wrap:wrap;gap:4px 12px}
 .motor-idle {font-size:13px;color:#82e7b2;font-variant-numeric:tabular-nums}
 .motor-speed.missing,.motor-idle.missing {color:#97a7b9}
 .motor-card small {display:inline;margin-left:5px;font-weight:400}
@@ -54,7 +55,7 @@ main>section {position:relative;padding:10px 0}
 .motor-actions .motor-start {color:#82e7b2;border-color:#3a745f}
 .motor-actions .motor-stop {color:#ffa4ae;border-color:#8d4755}
 #motor-error {color:#ff8d9a;margin-top:5px}
-@media(max-width:850px){.motor-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.motor-grid {grid-template-columns:repeat(2,minmax(0,1fr))}.motor-follower {grid-column:1/-1}}
 nav {
   grid-template-columns:auto 1fr;
   gap:16px;

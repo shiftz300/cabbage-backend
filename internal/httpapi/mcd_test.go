@@ -167,31 +167,31 @@ func TestMCDMotorCommands(t *testing.T) {
 			}
 		}
 	}
-	wire(0, 0, 0)
+	wire(0, 0)
 	feedback()
 	wait(func(s mcd.State) bool { return s.Connected })
 	started := command("feed", `{"enabled":true}`, 200)
-	if !started.MotorCommands["feed"] || started.MotorCommands["roller"] || player.State().Status != "idle" {
+	if !started.MotorCommands["feed"] || len(started.MotorCommands) != 2 || started.MotorCommands["blade"] || player.State().Status != "idle" {
 		t.Fatal("manual command state", started)
 	}
-	wire(1, 0, 0)
+	wire(1, 0)
 	feedback()
 	command("blade", `{"enabled":true}`, 200)
-	wire(1, 1, 0)
+	wire(1, 1)
 	feedback()
-	command("roller", `{"enabled":true}`, 200)
-	wire(1, 1, 1)
+	command("roller", `{"enabled":true}`, 409)
+	wire(1, 1)
 	feedback()
 	command("blade", `{"enabled":false}`, 200)
-	wire(1, 0, 1)
+	wire(1, 0)
 	// A feedback timeout clears pending enables and reconnecting never restores them.
-	wait(func(s mcd.State) bool { return !s.Connected && !s.MotorCommands["feed"] && !s.MotorCommands["roller"] })
-	wire(0, 0, 0)
+	wait(func(s mcd.State) bool { return !s.Connected && !s.MotorCommands["feed"] && !s.MotorCommands["blade"] })
+	wire(0, 0)
 	feedback()
 	wait(func(s mcd.State) bool { return s.Connected })
-	wire(0, 0, 0)
-	command("roller", `{"enabled":true}`, 200)
-	wire(0, 0, 1)
+	wire(0, 0)
+	command("blade", `{"enabled":true}`, 200)
+	wire(0, 1)
 	// Changing targets clears the old receiver's image and the new receiver starts at zero.
 	nextPeer, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
@@ -203,9 +203,9 @@ func TestMCDMotorCommands(t *testing.T) {
 	if response.Code != 200 {
 		t.Fatal(response.Code, response.Body.String())
 	}
-	wire(0, 0, 0)
-	if adapter.State().MotorCommands["roller"] {
+	wire(0, 0)
+	if adapter.State().MotorCommands["blade"] {
 		t.Fatal("motor command carried over to new target")
 	}
-	command("roller", `{"enabled":true}`, 409)
+	command("blade", `{"enabled":true}`, 409)
 }

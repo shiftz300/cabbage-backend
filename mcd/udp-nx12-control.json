@@ -5,11 +5,10 @@
   "publish_interval_ms": 200,
   "timeout_ms": 500,
   "tx": {
-    "bytes": 3,
+    "bytes": 2,
     "fields": [
       {"signal": "motor.feed.enabled", "type": "BOOL", "offset": 0, "bit": 0},
-      {"signal": "motor.blade.enabled", "type": "BOOL", "offset": 1, "bit": 0},
-      {"signal": "motor.roller.enabled", "type": "BOOL", "offset": 2, "bit": 0}
+      {"signal": "motor.blade.enabled", "type": "BOOL", "offset": 1, "bit": 0}
     ]
   },
   "rx_manifest": "channels-monitoring.json"

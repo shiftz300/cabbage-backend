@@ -105,9 +105,9 @@ func describeMCDChannel(ch mcdManifestChannel) (label, category, unit string) {
 	objectNames := map[string]string{
 		"infeed_entry_DistanceSensor(1)": "入口红外", "infeed_side_DistanceSensor(1)": "侧向红外",
 		"belt_TransportSurface": "输送带", "Blade_Joint": "刀盘转动副",
-		"roller_drive_HingeJoint(1)": "主动滚筒", "roller_idle_HingeJoint(1)": "从动滚筒",
+		"roller_drive_HingeJoint(1)": "链传动滚轮 1", "roller_idle_HingeJoint(1)": "链传动滚轮 2",
 		"sprocket_motor_HingeJoint(1)": "送料电机", "Blade_Rigid": "刀盘刚体",
-		"roller_drive": "主动滚筒刚体", "roller_idle": "从动滚筒刚体",
+		"roller_drive": "链传动滚轮 1 刚体", "roller_idle": "链传动滚轮 2 刚体",
 		"sprocket_motor": "送料电机刚体", "test_block": "测试物料",
 	}
 	object := objectNames[ch.Object]

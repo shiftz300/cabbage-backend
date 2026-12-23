@@ -235,8 +235,7 @@ function label(parent, tag, text, className) {
 
 const motorDefinitions = [
   {id:"feed", label:"送料电机", speed:"udp_sprocket_motor_hingejoint_1_speed_deg_s"},
-  {id:"blade", label:"刀盘电机", speed:"udp_blade_joint_speed_deg_s"},
-  {id:"roller", label:"主动滚筒", speed:"udp_roller_drive_hingejoint_1_speed_deg_s"}
+  {id:"blade", label:"刀盘电机", speed:"udp_blade_joint_speed_deg_s"}
 ];
 const motorNodes = new Map();
 const motorPending = new Set();
@@ -263,10 +262,14 @@ function setupMotorControls() {
   label(follower, "b", "输送反馈", "");
   const belt = label(follower, "div", "—", "motor-speed missing");
   label(belt, "small", "mm/s · 带速", "");
-  const idle = label(follower, "div", "—", "motor-idle missing");
-  label(idle, "small", "rpm · 从动滚筒", "");
+  const rollers = label(follower, "div", "", "roller-feedback");
+  const first = label(rollers, "div", "—", "motor-idle missing");
+  label(first, "small", "rpm · 滚轮 1", "");
+  const second = label(rollers, "div", "—", "motor-idle missing");
+  label(second, "small", "rpm · 滚轮 2", "");
   motorNodes.set("belt", {speed:belt, number:belt.firstChild});
-  motorNodes.set("idle", {speed:idle, number:idle.firstChild});
+  motorNodes.set("roller1", {speed:first, number:first.firstChild});
+  motorNodes.set("roller2", {speed:second, number:second.firstChild});
 }
 
 function updateMotorSpeed(node, raw, scale = 1) {
@@ -297,7 +300,8 @@ function syncMotorControls(data) {
     updateMotorSpeed(node, feedback?.[motor.speed], 1/6);
   }
   if (motorNodes.has("belt")) updateMotorSpeed(motorNodes.get("belt"), feedback?.udp_belt_transportsurface_parallel_speed_mm_s);
-  if (motorNodes.has("idle")) updateMotorSpeed(motorNodes.get("idle"), feedback?.udp_roller_idle_hingejoint_1_speed_deg_s, 1/6);
+  if (motorNodes.has("roller1")) updateMotorSpeed(motorNodes.get("roller1"), feedback?.udp_roller_drive_hingejoint_1_speed_deg_s, 1/6);
+  if (motorNodes.has("roller2")) updateMotorSpeed(motorNodes.get("roller2"), feedback?.udp_roller_idle_hingejoint_1_speed_deg_s, 1/6);
 }
 
 async function commandMotor(id, enabled) {
@@ -776,7 +780,7 @@ const reference = [
   ["GET","health","服务和存储健康检查"],
   ["GET","mcd","NX MCD UDP / 仿真回传、连接状态、收发报文"],
   ["POST","mcd/target","切换 MCD UDP 对端目标 · target"],
-  ["PUT","mcd/motors/{id}","MCD 电机启停 · feed / blade / roller · enabled (bool)"],
+  ["PUT","mcd/motors/{id}","MCD 电机启停 · feed / blade · enabled (bool)"],
   ["GET","mcd/signals","MCD 字段表、信号、NX 对象、单位和字节偏移"],
   ["GET","mcd/recordings","MCD 录制记录及回放状态"],
   ["POST","mcd/recordings","开始录制实时 UDP 数据"],
