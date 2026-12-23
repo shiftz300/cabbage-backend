@@ -22,10 +22,12 @@ web/                      浏览器控制台资源
 源码运行需要 Go 1.26 或更新版本，首次获取模块需联网。在后端仓根目录执行
 
 ```sh
-go run .
+go run main.go
 ```
 
-也可直接在可写目录中运行编译好的程序。macOS 用 `./bin/cabbage-backend`，Windows x64 用 `.\bin\cabbage-backend.exe`。只需复制对应的可执行文件即可离线运行。
+`go run .` 同样适用。启动时优先加载 `mcd/udp.local.json`，文件不存在时加载 `mcd/udp-nx12-control.json`。可用 `-mcd` 指定其他配置；离线回放时使用 `-mcd ""` 关闭 UDP。
+
+也可直接在可写目录中运行编译好的程序。macOS 用 `./bin/cabbage-backend`，Windows x64 用 `.\bin\cabbage-backend.exe`。独立可执行文件支持离线回放；MCD 联调时应随程序提供所需的 UDP 配置及字段表。
 
 默认监听 `127.0.0.1:8080`，在当前工作目录创建 `cabbage.db`。按 Ctrl+C 退出。浏览器打开 [本机控制台](http://127.0.0.1:8080/)。服务没有身份验证，请使用本机环回地址。启动参数可组合使用，例如
 

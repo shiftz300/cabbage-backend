@@ -4,10 +4,10 @@
 
 ## 启动
 
-在后端仓库根目录执行
+在后端仓库根目录执行 `go run main.go` 或 `go run .`，默认读取 `mcd/udp.local.json`，不存在时使用 `mcd/udp-nx12-control.json`。如果只需接收监测数据，可以显式使用以下启动配置。
 
 ```sh
-go run . -mcd mcd/udp-nx12-monitoring.json
+go run main.go -mcd mcd/udp-nx12-monitoring.json
 ```
 
 [控制台](http://127.0.0.1:8080/) 默认使用本机 HTTP。UDP 单独监听 `0.0.0.0:50000`，目标默认 `auto:50004`，接收首个合法报文后识别发送端。可复制配置为 `mcd/udp.local.json` 并修改本机地址和 Windows 目标，使用 `-mcd mcd/udp.local.json` 启动。`rx_manifest` 相对配置文件所在目录解析。

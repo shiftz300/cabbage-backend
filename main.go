@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -23,7 +24,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "HTTP listen address")
 	path := flag.String("db", "cabbage.db", "SQLite file")
 	events := flag.String("events", "", "additional v1 JSONL file to import at startup")
-	mcdPath := flag.String("mcd", "", "NX MCD UDP adapter configuration (JSON)")
+	mcdPath := flag.String("mcd", defaultMCDPath(), "NX MCD UDP adapter configuration (JSON, empty disables UDP)")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -31,6 +32,16 @@ func main() {
 		slog.Error("backend", "error", err)
 		os.Exit(1)
 	}
+}
+
+func defaultMCDPath() string {
+	for _, name := range []string{"udp.local.json", "udp-nx12-control.json"} {
+		path := filepath.Join("mcd", name)
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			return path
+		}
+	}
+	return ""
 }
 
 func run(ctx context.Context, addr, path, events, mcdPath string) error {
